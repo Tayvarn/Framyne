@@ -1362,19 +1362,23 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
             .key(format!("recent-avatar-{index}")),
         );
     }
-    r = r.child(
-        text(name.to_string())
-            .font(if compact {
-                TextStyle::new(12.5, 500.0).lh(16.0)
-            } else {
-                TextStyle::new(13.0, 500.0).lh(20.0)
-            })
-            .color(c.text_base)
-            .grow(if show_details { 0.0 } else { 1.0 })
-            .truncate()
-            .shrink()
-            .min_w(0.0),
-    );
+    let name_text = text(name.to_string())
+        .key(format!("recent-name-{index}"))
+        .font(if compact {
+            TextStyle::new(12.5, 500.0).lh(16.0)
+        } else {
+            TextStyle::new(13.0, 500.0).lh(20.0)
+        })
+        .color(c.text_base)
+        .truncate()
+        .shrink()
+        .min_w(0.0);
+    // `.grow(0.0)` would set flex-basis to zero and hide the name beside the address.
+    r = r.child(if show_details {
+        name_text
+    } else {
+        name_text.grow(1.0)
+    });
     if show_details {
         r = r
             .child(
@@ -4599,6 +4603,43 @@ mod tests {
         a.home_search.text = "vnc://studio-mac.local:5900".into();
         let rt = runtime(a);
         assert!(rt.find("recent-1").is_some());
+    }
+
+    #[test]
+    fn recent_rows_show_the_saved_name_beside_the_address() {
+        // A legacy history entry recorded under its address still shows the saved name next to
+        // the address, not in place of it.
+        let mut a = demo();
+        let i = a
+            .store
+            .history
+            .iter()
+            .position(|h| h.url == "vnc://studio-mac.local:5900")
+            .expect("studio history entry");
+        a.store.history[i].name = "studio-mac.local:5900".into();
+        let rt = runtime(a);
+        let elements = rt.elements();
+        let name = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some(format!("recent-name-{i}").as_str()))
+            .expect("recent name element");
+        assert_eq!(name.text.as_deref(), Some("Studio Mac"));
+        assert!(name.rect[2] > 0.0, "recent name collapsed: {:?}", name.rect);
+        let addr = element_rect(&rt, &format!("recent-address-{i}"));
+        assert!(addr[2] > 0.0, "recent address collapsed: {addr:?}");
+        assert!(
+            name.rect[0] + name.rect[2] < addr[0],
+            "name {:?} overlaps address {addr:?}",
+            name.rect
+        );
+
+        // Compact rows without details keep the name as the full-width label.
+        let mut a = demo();
+        a.store.settings.compact_rows = true;
+        a.store.settings.compact_show_details = false;
+        let rt = runtime(a);
+        assert!(rt.find("recent-address-0").is_none());
+        assert!(element_rect(&rt, "recent-name-0")[2] > 0.0);
     }
 
     #[test]
