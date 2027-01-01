@@ -24,11 +24,28 @@ use rune_kit::{
 
 pub const SIDEBAR_W: f32 = 240.0;
 const SIDEBAR_SPRING: Spring = Spring::new(0.3, 0.0);
+/// Sidebar padding on the inner column, shared by the header and the nav gutter.
+const SIDEBAR_PAD: f32 = 12.0;
 /// Vertical clearance kept below overlaid window controls (macOS traffic lights, caption
 /// buttons) in window points: their 4 pt safe zone plus a little air.
 const WINDOW_CONTROL_CLEARANCE: f32 = 26.0;
 /// The taller of the sidebar header's children (the brand mark and wordmark).
-const SIDEBAR_HEADER_CONTROL: f32 = 24.0;
+const SIDEBAR_HEADER_CONTROL: f32 = 22.0;
+/// Gap between overlaid leading window controls and the sidebar brand lockup.
+const CONTROLS_BRAND_GAP: f32 = 8.0;
+/// The widest leading control cluster that leaves room for the brand and toggle on one row.
+const MAX_INLINE_CONTROLS: f32 = 84.0;
+
+/// Where the sidebar header sits relative to overlaid window controls: at the top of the
+/// sidebar, or sharing the titlebar band with leading controls that would otherwise push it
+/// down.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum HeaderChrome {
+    #[default]
+    Below,
+    /// Overlaid controls occupy `leading` points from the window's left edge.
+    Beside(f32),
+}
 
 /// The home icon: a compact two-by-two grid.
 static HOME_ICON: Icon = Icon {
@@ -253,10 +270,27 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     } else {
         0.0
     };
+    // On the leading sidebar, share the titlebar row with the controls when there is room so
+    // the brand sits beside the traffic lights instead of stacking beneath them. Narrow or
+    // trailing control clusters keep the header below them instead.
+    let leading_controls = if controls_left {
+        (chrome.leading.max(cx.titlebar_inset()) / zoom).max(0.0)
+    } else {
+        0.0
+    };
+    let header_chrome = if sidebar_on_left
+        && controls_clear > 0.0
+        && leading_controls > 0.0
+        && leading_controls <= MAX_INLINE_CONTROLS
+    {
+        HeaderChrome::Beside(leading_controls)
+    } else {
+        HeaderChrome::Below
+    };
 
     let mut base = row().key("window").w_full().h_full().fill(c.bg_deep);
     let panel = main_panel(s, k, &mut overlays, panel_clear);
-    let side = sidebar(s, k, &mut overlays, sidebar_clear);
+    let side = sidebar(s, k, &mut overlays, sidebar_clear, header_chrome);
     rename_dialog(s, k, &mut overlays);
     edit_logo_dialog(s, k, &mut overlays);
     if side_right {
@@ -838,37 +872,52 @@ fn edit_logo_dialog(s: &App, k: &Kit, overlays: &mut Vec<El>) {
         .build(k, overlays);
 }
 
-fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
+fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32, chrome: HeaderChrome) -> El {
     let c = &k.c;
     let open = s.sidebar_open;
     let compact = s.store.settings.compact_rows;
-    let header_h: f32 = if compact { 34.0 } else { 40.0 };
+    // With leading controls beside it the header shares their 30 pt titlebar row instead of
+    // stacking below them. Otherwise keep the whole header row's controls below overlaid
+    // window controls; the brand is 22 pt and the small toggle is 20 pt, so centre them so the
+    // taller one clears `top_clear`.
+    let beside = matches!(chrome, HeaderChrome::Beside(_));
+    let header_h: f32 = if beside {
+        if compact { 26.0 } else { 30.0 }
+    } else if compact {
+        30.0
+    } else {
+        36.0
+    };
     let base_pt: f32 = if compact { 6.0 } else { 8.0 };
-    // Keep the whole header row's controls below overlaid window controls; the brand is 24 pt
-    // and the small toggle is 20 pt, so centre them so the taller one clears `top_clear`.
-    let pt = if top_clear > 0.0 {
+    let pt = if beside {
+        0.0
+    } else if top_clear > 0.0 {
         base_pt.max(top_clear + SIDEBAR_HEADER_CONTROL / 2.0 - header_h / 2.0)
     } else {
         base_pt
+    };
+    let header_pl = match chrome {
+        HeaderChrome::Beside(leading) => (leading + CONTROLS_BRAND_GAP - SIDEBAR_PAD).max(8.0),
+        HeaderChrome::Below => 8.0,
     };
 
     let header = row()
         .key("sidebar-header")
         .w_full()
         .h(header_h)
-        .pl(8.0)
+        .pl(header_pl)
         .pr(0.0)
         .center_y()
         .justify_between()
         .child(
             row()
                 .key("brand")
-                .gap(8.0)
+                .gap(6.0)
                 .center_y()
-                .child(mark(24.0, brand_ink(s.is_dark())))
+                .child(mark(22.0, brand_ink(s.is_dark())))
                 .child(
                     text("Framyne")
-                        .font(TextStyle::new(20.0, 500.0).lh(24.0).tracking(-0.5))
+                        .font(TextStyle::new(18.0, 500.0).lh(22.0).tracking(-0.45))
                         .color(c.text_base),
                 ),
         )
@@ -935,8 +984,8 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
         .key("sidebar-inner")
         .w(SIDEBAR_W)
         .h_full()
-        .pl(12.0)
-        .pr(12.0)
+        .pl(SIDEBAR_PAD)
+        .pr(SIDEBAR_PAD)
         .pt(pt)
         .pb(if compact { 8.0 } else { 12.0 })
         .gap(2.0)
@@ -4606,7 +4655,7 @@ mod tests {
         let mut rt = runtime(demo());
         let header_before = element_rect(&rt, "sidebar-header");
         let panel_before = element_rect(&rt, "panel");
-        let brand_before = rt.find("brand").expect("brand");
+        let brand_before = element_rect(&rt, "brand");
         rt.set_chrome_insets(rune::ChromeInsets::new(67.0, 0.0, 0.0));
         // The clearances ease into place on the layout spring.
         for _ in 0..60 {
@@ -4614,7 +4663,7 @@ mod tests {
         }
         let header_after = element_rect(&rt, "sidebar-header");
         let panel_after = element_rect(&rt, "panel");
-        let brand_after = rt.find("brand").expect("brand");
+        let brand_after = element_rect(&rt, "brand");
         // With the sidebar open on the left the panel is nowhere near the traffic lights, so it
         // keeps its normal 8 pt top frame instead of shifting down with the sidebar.
         assert!(
@@ -4623,22 +4672,34 @@ mod tests {
             panel_before[1],
             panel_after[1]
         );
-        // The sidebar header moves just below the controls rather than a full 30 pt band.
+        // The brand shares the titlebar row beside the traffic lights instead of sitting below
+        // them: it moves right past the controls and up into the compact top row.
         assert!(
-            (header_after[1] - header_before[1] - 10.0).abs() < 0.5,
-            "sidebar header clearance: {} -> {}",
+            (header_after[1] - header_before[1] + 8.0).abs() < 0.5,
+            "sidebar header rises into the titlebar row: {} -> {}",
             header_before[1],
             header_after[1]
         );
         assert!(
-            brand_after.1 > 20.0 + 4.0,
-            "brand clears the traffic lights at y 6..20: {brand_after:?}"
+            brand_after[0] > 67.0 + 4.0,
+            "brand sits beside the traffic lights ending at x 67: {brand_after:?}"
         );
-        assert!((brand_after.1 - brand_before.1 - 10.0).abs() < 1.0);
-        let brand_rect = element_rect(&rt, "brand");
         assert!(
-            brand_rect[3] >= 24.0,
-            "brand header is the larger 24 pt size: {brand_rect:?}"
+            brand_after[1] < 10.0 && brand_after[1] + brand_after[3] <= 30.0,
+            "brand shares the top titlebar band: {brand_after:?}"
+        );
+        assert!(
+            brand_after[0] > brand_before[0] + 40.0,
+            "brand shifts right past the controls: {brand_before:?} -> {brand_after:?}"
+        );
+        assert!(
+            brand_after[3] >= 22.0,
+            "brand header keeps its 22 pt lockup: {brand_after:?}"
+        );
+        let toggle = element_rect(&rt, "close-sidebar");
+        assert!(
+            brand_after[0] + brand_after[2] < toggle[0],
+            "brand clears the sidebar toggle: {brand_after:?} vs {toggle:?}"
         );
         // The floating show-sidebar button also clears the lights, and collapsing the sidebar
         // puts the inset panel card's own corner below them too.
@@ -4692,18 +4753,24 @@ mod tests {
             panel_before[1],
             panel_after[1]
         );
-        // Trailing controls mirror: the sidebar header clears them and the left panel stays put.
+        // Trailing controls mirror: the sidebar header moves below them and the left panel
+        // stays put.
         rt.set_chrome_insets(rune::ChromeInsets::new(0.0, 67.0, 0.0));
         for _ in 0..60 {
             rt.frame(1.0 / 60.0);
         }
         let side_trailing = element_rect(&rt, "sidebar-header");
         let panel_trailing = element_rect(&rt, "panel");
+        let side_brand = element_rect(&rt, "brand");
         assert!(
-            (side_trailing[1] - side_before[1] - 10.0).abs() < 0.5,
+            (side_trailing[1] - side_before[1] - 11.0).abs() < 0.5,
             "right sidebar clears trailing controls: {} -> {}",
             side_before[1],
             side_trailing[1]
+        );
+        assert!(
+            side_brand[1] > 24.0,
+            "trailing controls push the right sidebar brand below the lights: {side_brand:?}"
         );
         assert!(
             (panel_trailing[1] - panel_before[1]).abs() < 0.5,
