@@ -778,7 +778,12 @@ impl App {
         let Some(entry) = self.store.history.get(index).cloned() else {
             return;
         };
-        self.connect_known(&entry.url, &entry.name);
+        let name = self
+            .store
+            .saved_name_for(&entry.url)
+            .unwrap_or(&entry.name)
+            .to_string();
+        self.connect_known(&entry.url, &name);
     }
 
     fn connect_known(&mut self, url_text: &str, name: &str) {
@@ -2324,6 +2329,23 @@ mod tests {
         assert_eq!(a.store.history[1].url, "vnc://192.168.1.50:5900");
         assert_eq!(relative(100, 160), "1m ago");
         assert_eq!(connected_elapsed(10.0, 17.4), "0:07");
+    }
+
+    #[test]
+    fn app_connect_recent_uses_the_saved_connection_name() {
+        let mut a = App::for_test();
+        let url = "vnc://tiny-box.taildd7242.ts.net:5999";
+        a.store
+            .save_connection("Tiny Box", url, "tiny-box.taildd7242.ts.net:5999");
+        a.store
+            .record_history("tiny-box.taildd7242.ts.net:5999", url, 100, true);
+        a.connect_recent(0);
+        assert_eq!(a.sessions[0].title, "Tiny Box");
+        // An unsaved recent connection keeps the name recorded with its history entry.
+        a.store
+            .record_history("Other box", "vnc://other:5900", 200, true);
+        a.connect_recent(0);
+        assert_eq!(a.sessions[1].title, "Other box");
     }
 
     #[test]
