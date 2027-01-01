@@ -26,8 +26,8 @@ const SIDEBAR_SPRING: Spring = Spring::new(0.3, 0.0);
 /// Vertical clearance kept below overlaid window controls (macOS traffic lights, caption
 /// buttons) in window points: their 4 pt safe zone plus a little air.
 const WINDOW_CONTROL_CLEARANCE: f32 = 26.0;
-/// The taller of the sidebar header's children (its small icon button).
-const SIDEBAR_HEADER_CONTROL: f32 = 20.0;
+/// The taller of the sidebar header's children (the brand mark and wordmark).
+const SIDEBAR_HEADER_CONTROL: f32 = 24.0;
 
 /// The home icon: a compact two-by-two grid.
 static HOME_ICON: Icon = Icon {
@@ -700,7 +700,7 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
     let compact = s.store.settings.compact_rows;
     let header_h: f32 = if compact { 34.0 } else { 40.0 };
     let base_pt: f32 = if compact { 6.0 } else { 8.0 };
-    // Keep the whole header row's controls below overlaid window controls; the brand is 18 pt
+    // Keep the whole header row's controls below overlaid window controls; the brand is 24 pt
     // and the small toggle is 20 pt, so centre them so the taller one clears `top_clear`.
     let pt = if top_clear > 0.0 {
         base_pt.max(top_clear + SIDEBAR_HEADER_CONTROL / 2.0 - header_h / 2.0)
@@ -721,10 +721,10 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
                 .key("brand")
                 .gap(8.0)
                 .center_y()
-                .child(mark(18.0, brand_ink(s.is_dark())))
+                .child(mark(24.0, brand_ink(s.is_dark())))
                 .child(
                     text("Framyne")
-                        .font(TextStyle::new(14.0, 500.0).lh(18.0).tracking(-0.35))
+                        .font(TextStyle::new(20.0, 500.0).lh(24.0).tracking(-0.5))
                         .color(c.text_base),
                 ),
         )
@@ -871,11 +871,11 @@ fn main_panel(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
         (true, true) => (8.0, 16.0),
         (true, false) => (8.0, 46.0),
     };
-    // The session header's controls sit 10 pt below the panel edge; when window controls overlay
-    // this side of the panel, keep that row below them and let the panel surface extend to its
-    // normal frame. Otherwise the panel uses its regular 8 pt top inset.
+    // When window controls overlay this side of the panel, keep the whole inset card — surface
+    // and rounded corner included — below them. Otherwise the panel uses its regular 8 pt top
+    // inset.
     let top = if top_clear > 0.0 {
-        8.0_f32.max(top_clear - 10.0)
+        8.0_f32.max(top_clear)
     } else {
         8.0
     };
@@ -4203,7 +4203,7 @@ mod tests {
         );
         // The sidebar header moves just below the controls rather than a full 30 pt band.
         assert!(
-            (header_after[1] - header_before[1] - 8.0).abs() < 0.5,
+            (header_after[1] - header_before[1] - 10.0).abs() < 0.5,
             "sidebar header clearance: {} -> {}",
             header_before[1],
             header_after[1]
@@ -4212,13 +4212,27 @@ mod tests {
             brand_after.1 > 20.0 + 4.0,
             "brand clears the traffic lights at y 6..20: {brand_after:?}"
         );
-        assert!((brand_after.1 - brand_before.1 - 8.0).abs() < 1.0);
-        // The floating show-sidebar button also clears the lights.
+        assert!((brand_after.1 - brand_before.1 - 10.0).abs() < 1.0);
+        let brand_rect = element_rect(&rt, "brand");
+        assert!(
+            brand_rect[3] >= 24.0,
+            "brand header is the larger 24 pt size: {brand_rect:?}"
+        );
+        // The floating show-sidebar button also clears the lights, and collapsing the sidebar
+        // puts the inset panel card's own corner below them too.
         click_key(&mut rt, "close-sidebar");
+        for _ in 0..60 {
+            rt.frame(1.0 / 60.0);
+        }
         let floating = element_rect(&rt, "open-sidebar");
         assert!(
             floating[1] > 24.0 && floating[1] < 30.0,
             "floating button sits just below the lights: {floating:?}"
+        );
+        let panel_collapsed = element_rect(&rt, "panel");
+        assert!(
+            panel_collapsed[1] > 24.0 && panel_collapsed[1] < 30.0,
+            "collapsed panel card sits below the lights: {panel_collapsed:?}"
         );
         // No controls over the content (native frame, full screen): back to the normal shell.
         rt.set_chrome_insets(rune::ChromeInsets::default());
@@ -4227,6 +4241,11 @@ mod tests {
         }
         let floating_after = element_rect(&rt, "open-sidebar");
         assert!((floating[1] - floating_after[1] - 10.0).abs() < 0.5);
+        let panel_after_clear = element_rect(&rt, "panel");
+        assert!(
+            panel_after_clear[1] < 10.0,
+            "panel returns to its 8 pt frame: {panel_after_clear:?}"
+        );
     }
 
     #[test]
@@ -4246,8 +4265,8 @@ mod tests {
         let panel_after = element_rect(&rt, "panel");
         assert!((side_after[1] - side_before[1]).abs() < 0.5);
         assert!(
-            (panel_after[1] - panel_before[1] - 8.0).abs() < 0.5,
-            "panel under leading controls clears them: {} -> {}",
+            (panel_after[1] - panel_before[1] - 18.0).abs() < 0.5,
+            "panel card under leading controls clears them: {} -> {}",
             panel_before[1],
             panel_after[1]
         );
@@ -4259,7 +4278,7 @@ mod tests {
         let side_trailing = element_rect(&rt, "sidebar-header");
         let panel_trailing = element_rect(&rt, "panel");
         assert!(
-            (side_trailing[1] - side_before[1] - 8.0).abs() < 0.5,
+            (side_trailing[1] - side_before[1] - 10.0).abs() < 0.5,
             "right sidebar clears trailing controls: {} -> {}",
             side_before[1],
             side_trailing[1]

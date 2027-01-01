@@ -60,7 +60,7 @@ Screenshots are rendered headlessly from the app's own Rune scenes at 1180 × 76
 
 ## Platform notes
 
-- The shell clears only the corner overlaid window controls cover on macOS traffic lights and similar caption buttons: the sidebar header brand and toggle and the floating restore button sit just below the controls, and the main panel moves from its 8 pt top inset to 16 pt only while its own side is under them. A revealed full-screen menu bar still reserves its height across the top.
+- The shell clears only the corner overlaid window controls cover on macOS traffic lights and similar caption buttons: the sidebar header brand and toggle and the floating restore button sit just below the controls, and when the main panel's own side is under them its whole inset card moves below them from its normal 8 pt top inset to 26 pt. A revealed full-screen menu bar still reserves its height across the top.
 - On macOS, pop-outs use a standard titled window so the traffic lights sit in the title bar rather than over the remote screen. Other platforms keep their native window frames.
 - Rune's accessibility roles and labels are set on controls, though screen-reader coverage is not yet part of the test suite.
 
