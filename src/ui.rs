@@ -7,7 +7,7 @@
 //! active session.
 
 use crate::app::{App, Session, SettingsPage, StarState, Status, UpdateStatus, connected_elapsed};
-use crate::store::{HistoryEntry, ZOOM_LEVELS};
+use crate::store::{HistoryEntry, LOGO_TONES, ZOOM_LEVELS};
 use crate::timefmt;
 use crate::update;
 use framyne_theme::icons as theme_icons;
@@ -17,8 +17,9 @@ use rune::{
     Transition, Tx, col, el, icon, row, rule, text,
 };
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, Dialog, Field, IconButton, IconButtonVariant, Kit, Menu,
-    MenuItem, Select, SelectOption, Spinner, Switch, TextInput, Toast, ToastRegion,
+    Button, ButtonVariant, ColorPicker, ControlSize, Dialog, Field, Hsv, IconButton,
+    IconButtonVariant, Kit, Menu, MenuItem, Select, SelectOption, Spinner, Switch, TextInput,
+    Toast, ToastRegion,
 };
 
 pub const SIDEBAR_W: f32 = 240.0;
@@ -46,24 +47,30 @@ static DOCK_ICON: Icon = Icon {
 
 pub use crate::brand::mark;
 
-/// Dark avatar tiles, picked by list position.
-const TONES: [u32; 9] = [
-    0x8c2d61, 0x7a1f23, 0x263fa9, 0x361f83, 0x005a6e, 0x723d22, 0x196130, 0x68552b, 0x5c5c5c,
-];
-
-fn tone(i: usize) -> Color {
-    Color::srgb(TONES[i % TONES.len()])
+fn logo_hsv(rgb: u32) -> Hsv {
+    Hsv::from_srgb8([
+        ((rgb >> 16) & 0xff) as u8,
+        ((rgb >> 8) & 0xff) as u8,
+        (rgb & 0xff) as u8,
+    ])
 }
 
-fn initial_of(name: &str) -> String {
-    name.chars()
-        .find(|c| c.is_alphanumeric())
-        .map(|c| c.to_uppercase().collect::<String>())
-        .unwrap_or_else(|| "?".to_string())
+fn logo_rgb(hsv: Hsv) -> u32 {
+    let [r, g, b] = hsv.to_srgb8();
+    (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b)
 }
 
 fn letter_tile(label: &str, bg: Color, size: f32) -> El {
-    let font = (size * 0.62).max(9.0);
+    let glyphs = label
+        .chars()
+        .filter(|c| !matches!(c, '\u{fe0f}' | '\u{fe0e}' | '\u{200d}'))
+        .count()
+        .max(1);
+    let font = if glyphs > 1 {
+        (size * 0.44).max(8.0)
+    } else {
+        (size * 0.62).max(9.0)
+    };
     row()
         .size(size, size)
         .radius(size * 0.28)
@@ -251,6 +258,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let panel = main_panel(s, k, &mut overlays, panel_clear);
     let side = sidebar(s, k, &mut overlays, sidebar_clear);
     rename_dialog(s, k, &mut overlays);
+    edit_logo_dialog(s, k, &mut overlays);
     if side_right {
         base = base.child(panel).child(side);
     } else {
@@ -299,8 +307,15 @@ pub fn global_key(s: &mut App, ev: &rune::KeyEvent, _tx: &mut Tx) -> bool {
 
 fn shortcut_action(s: &mut App, ev: &rune::KeyEvent) -> bool {
     let primary = ev.mods.cmd;
-    // The rename dialog owns the keyboard while open; only Escape dismisses it here so window
-    // shortcuts cannot fire behind the modal.
+    // A modal dialog owns the keyboard while open; only Escape dismisses it here so window
+    // shortcuts cannot fire behind it.
+    if s.edit_logo.is_some() {
+        if matches!(ev.key, Key::Escape) {
+            s.close_edit_logo();
+            return true;
+        }
+        return false;
+    }
     if s.rename.is_some() {
         if matches!(ev.key, Key::Escape) {
             s.close_rename();
@@ -444,9 +459,10 @@ fn sidebar_empty(k: &Kit, msg: &str, compact: bool) -> El {
         )
 }
 
-fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, index: usize, selected: bool) -> El {
+fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
     let c = &k.c;
     let id = sess.id;
+    let logo = s.store.logo_for(&sess.title, &sess.url);
     let st = &s.store.settings;
     let compact = st.compact_rows;
     let row_h = if compact { 24.0 } else { 32.0 };
@@ -476,8 +492,8 @@ fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, index: usize, selected:
     if !compact || st.compact_show_avatars {
         open_area = open_area.child(
             letter_tile(
-                &initial_of(&sess.title),
-                tone(index),
+                &logo.label,
+                Color::srgb(logo.color),
                 if compact { 14.0 } else { 18.0 },
             )
             .key(format!("session-avatar-{id}")),
@@ -540,6 +556,7 @@ fn saved_sidebar_row(
     overlays: &mut Vec<El>,
 ) -> El {
     let c = &k.c;
+    let logo = s.store.logo_for(name, url);
     let st = &s.store.settings;
     let compact = st.compact_rows;
     let row_h = if compact { 24.0 } else { 32.0 };
@@ -565,8 +582,8 @@ fn saved_sidebar_row(
     if !compact || st.compact_show_avatars {
         open_area = open_area.child(
             letter_tile(
-                &initial_of(name),
-                tone(index + 2),
+                &logo.label,
+                Color::srgb(logo.color),
                 if compact { 14.0 } else { 18.0 },
             )
             .key(format!("saved-avatar-{index}")),
@@ -618,6 +635,10 @@ fn saved_sidebar_row(
         .key(format!("saved-menu-rename-{index}"))
         .icon(&theme_icons::EDIT)
         .on_select(move |s: &mut App| s.open_rename(index));
+    let edit_item = MenuItem::new("Edit")
+        .key(format!("saved-menu-edit-{index}"))
+        .icon(&theme_icons::EDIT)
+        .on_select(move |s: &mut App| s.open_edit_logo(index));
     let delete_item = MenuItem::new("Delete")
         .key(format!("saved-menu-delete-{index}"))
         .icon(&theme_icons::TRASH)
@@ -631,6 +652,7 @@ fn saved_sidebar_row(
         .on_close(|s: &mut App| s.saved_menu = None)
         .item(connect_item)
         .item(rename_item)
+        .item(edit_item)
         .separator()
         .item(delete_item)
         .build(k, overlays);
@@ -704,6 +726,118 @@ fn rename_dialog(s: &App, k: &Kit, overlays: &mut Vec<El>) {
         .build(k, overlays);
 }
 
+fn edit_logo_dialog(s: &App, k: &Kit, overlays: &mut Vec<El>) {
+    let Some(dialog) = &s.edit_logo else {
+        return;
+    };
+    let Some(conn) = s.store.connections.get(dialog.index) else {
+        return;
+    };
+    let c = &k.c;
+    let default_label = crate::store::default_logo_label(&conn.name);
+    let label = crate::store::normalize_logo_icon(&dialog.icon.text)
+        .unwrap_or_else(|| default_label.clone());
+    let color = dialog.color & 0x00ff_ffff;
+    let preview = row()
+        .key("edit-logo-preview-row")
+        .w_full()
+        .gap(12.0)
+        .center_y()
+        .child(letter_tile(&label, Color::srgb(color), 44.0).key("edit-logo-preview"))
+        .child(
+            col()
+                .gap(2.0)
+                .child(
+                    text(conn.name.clone())
+                        .font(TextStyle::new(13.0, 500.0).lh(20.0))
+                        .color(c.text_base),
+                )
+                .child(
+                    text(format!("#{color:06x}"))
+                        .key("edit-logo-hex")
+                        .font(k.ty.mono)
+                        .color(c.text_muted),
+                ),
+        );
+    let input = TextInput::new(&dialog.icon)
+        .label("Icon")
+        .placeholder(default_label)
+        .max_len(2)
+        .width(None)
+        .autofocus()
+        .select_all_on_focus(true)
+        .on_edit(|s: &mut App| &mut s.edit_logo.as_mut().expect("edit logo dialog").icon)
+        .on_submit(|s: &mut App, tx: &mut Tx| {
+            s.submit_edit_logo();
+            tx.request_poll();
+        })
+        .build(k)
+        .key("edit-logo-icon");
+    let icon_field = Field::new()
+        .label("Icon")
+        .suffix("One or two characters or an emoji. Leave empty to use the first letter.")
+        .control(input)
+        .build(k);
+    let swatches: Vec<Hsv> = LOGO_TONES.iter().map(|&rgb| logo_hsv(rgb)).collect();
+    let picker = ColorPicker::new(logo_hsv(color))
+        .label("Color")
+        .size(320.0, 126.0)
+        .swatches(swatches)
+        .on_change(|s: &mut App, hsv: Hsv, _tx: &mut Tx| {
+            if let Some(dialog) = s.edit_logo.as_mut() {
+                dialog.color = logo_rgb(hsv);
+            }
+        })
+        .build(k)
+        .key("edit-logo-color");
+    let body = col()
+        .w_full()
+        .gap(16.0)
+        .child(preview)
+        .child(icon_field)
+        .child(picker);
+    let footer = row()
+        .w_full()
+        .gap(8.0)
+        .center_y()
+        .child(button(
+            k,
+            "edit-logo-reset",
+            "Reset",
+            ButtonVariant::Ghost,
+            ControlSize::Regular,
+            |s| s.reset_edit_logo(),
+        ))
+        .child(el().grow(1.0))
+        .child(button(
+            k,
+            "edit-logo-cancel",
+            "Cancel",
+            ButtonVariant::Neutral,
+            ControlSize::Regular,
+            |s| s.close_edit_logo(),
+        ))
+        .child(button(
+            k,
+            "edit-logo-save",
+            "Save",
+            ButtonVariant::Submit,
+            ControlSize::Regular,
+            |s| s.submit_edit_logo(),
+        ));
+    Dialog::new("edit-logo", "Edit logo")
+        .description("Choose the icon and colour shown for this connection.")
+        .open(true)
+        .width(420.0)
+        .fit()
+        .body_padded(true)
+        .focus_return(format!("saved-menu-{}-trigger", dialog.index))
+        .on_close(|s: &mut App| s.close_edit_logo())
+        .child(body)
+        .footer(footer)
+        .build(k, overlays);
+}
+
 fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
     let c = &k.c;
     let open = s.sidebar_open;
@@ -759,14 +893,8 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
     if s.sessions.is_empty() {
         lists = lists.child(sidebar_empty(k, "No open sessions", compact));
     } else {
-        for (i, sess) in s.sessions.iter().enumerate() {
-            lists = lists.child(session_sidebar_row(
-                s,
-                k,
-                sess,
-                i,
-                Some(sess.id) == s.active,
-            ));
+        for sess in &s.sessions {
+            lists = lists.child(session_sidebar_row(s, k, sess, Some(sess.id) == s.active));
         }
     }
     lists = lists.child(el().h(if compact { 4.0 } else { 8.0 }));
@@ -1200,6 +1328,7 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
     let compact = st.compact_rows;
     let show_avatar = !compact || st.compact_show_avatars;
     let show_details = !compact || st.compact_show_details;
+    let logo = s.store.logo_for(&h.name, &h.url);
     let addr = h.url.strip_prefix("vnc://").unwrap_or(&h.url).to_string();
     let when = timefmt::relative(h.at, s.now_unix);
     let row_h = if compact { 28.0 } else { 40.0 };
@@ -1225,8 +1354,8 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
     if show_avatar {
         r = r.child(
             letter_tile(
-                &initial_of(&h.name),
-                tone(index),
+                &logo.label,
+                Color::srgb(logo.color),
                 if compact { 14.0 } else { 16.0 },
             )
             .key(format!("recent-avatar-{index}")),
@@ -1286,7 +1415,7 @@ fn state_center(child: El) -> El {
 
 fn session_view(s: &App, k: &Kit, sess: &Session) -> El {
     let c = &k.c;
-    let index = s.sessions.iter().position(|x| x.id == sess.id).unwrap_or(0);
+    let logo = s.store.logo_for(&sess.title, &sess.url);
     let status_text = match &sess.status {
         Status::Connected { at } => format!("Connected · {}", connected_elapsed(*at, s.now)),
         Status::Connecting { .. } => "Connecting…".to_string(),
@@ -1323,7 +1452,7 @@ fn session_view(s: &App, k: &Kit, sess: &Session) -> El {
         .px(16.0)
         .gap(8.0)
         .center_y()
-        .child(letter_tile(&initial_of(&sess.title), tone(index), 18.0))
+        .child(letter_tile(&logo.label, Color::srgb(logo.color), 18.0))
         .child(
             text(sess.title.clone())
                 .font(TextStyle::new(13.0, 500.0).lh(20.0))
@@ -3083,6 +3212,181 @@ mod tests {
         assert_eq!(rt.state.store.connections[0].name, "Design Studio");
         assert!(rt.find("rename-name").is_none());
         assert_eq!(rt.state.sessions.len(), 0, "renaming opens no session");
+    }
+
+    #[test]
+    fn saved_connection_menu_edits_logo_through_a_dialog() {
+        let mut rt = runtime(demo());
+        let original = element_fill(&rt, "saved-avatar-0");
+        click_key(&mut rt, "saved-menu-0-trigger");
+        let rename = rt.find("saved-menu-rename-0").expect("rename item");
+        let edit = rt.find("saved-menu-edit-0").expect("edit item");
+        assert!(
+            edit.1 > rename.1,
+            "Edit sits below Rename in the three-dot menu"
+        );
+        click_key(&mut rt, "saved-menu-edit-0");
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.state.saved_menu, None);
+        assert!(rt.state.edit_logo.is_some());
+        assert!(rt.find("edit-logo-icon").is_some());
+        assert!(rt.find("edit-logo-color").is_some());
+        assert!(rt.find("edit-logo-preview").is_some());
+        assert!(rt.find("edit-logo-reset").is_some());
+        assert!(rt.find("edit-logo-cancel").is_some());
+        assert!(rt.find("edit-logo-save").is_some());
+
+        // Editing the icon and colour updates the preview live.
+        rt.update(|s, _| {
+            let dialog = s.edit_logo.as_mut().unwrap();
+            dialog.icon = rune::TextEdit::new("🚀");
+            dialog.color = 0x123456;
+        });
+        for _ in 0..60 {
+            rt.frame(1.0 / 60.0);
+        }
+        let preview = element_fill(&rt, "edit-logo-preview");
+        let expected = Color::srgb(0x123456);
+        assert!(
+            (preview.0 - expected.r).abs() < 1e-5,
+            "preview {preview:?} expected {expected:?} dialog {:?}",
+            rt.state.edit_logo.as_ref().map(|d| d.color)
+        );
+        assert!(
+            (preview.1 - expected.g).abs() < 1e-5,
+            "preview {preview:?} expected {expected:?}"
+        );
+        assert!(
+            (preview.2 - expected.b).abs() < 1e-5,
+            "preview {preview:?} expected {expected:?}"
+        );
+
+        // Escape cancels the dialog and leaves the saved connection alone.
+        rt.key(rune::KeyEvent {
+            key: Key::Escape,
+            mods: rune::Mods::default(),
+        });
+        rt.frame(1.0 / 60.0);
+        assert!(rt.state.edit_logo.is_none());
+        assert_eq!(rt.state.store.connections[0].icon, None);
+        assert_eq!(rt.state.store.connections[0].color, None);
+
+        // Saving a custom logo restyles the saved row and the connection's other tiles.
+        click_key(&mut rt, "saved-menu-0-trigger");
+        click_key(&mut rt, "saved-menu-edit-0");
+        rt.frame(1.0 / 60.0);
+        rt.update(|s, _| {
+            let dialog = s.edit_logo.as_mut().unwrap();
+            dialog.icon = rune::TextEdit::new("🚀");
+            dialog.color = 0x123456;
+        });
+        rt.frame(1.0 / 60.0);
+        click_key(&mut rt, "edit-logo-save");
+        for _ in 0..60 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert!(rt.state.edit_logo.is_none());
+        assert_eq!(rt.state.store.connections[0].icon.as_deref(), Some("🚀"));
+        assert_eq!(rt.state.store.connections[0].color, Some(0x123456));
+        let saved = element_fill(&rt, "saved-avatar-0");
+        assert!((saved.0 - expected.r).abs() < 1e-5);
+        assert!((saved.1 - expected.g).abs() < 1e-5);
+        assert!((saved.2 - expected.b).abs() < 1e-5);
+
+        // Reset restores the automatic logo, and saving it clears the custom fields.
+        click_key(&mut rt, "saved-menu-0-trigger");
+        click_key(&mut rt, "saved-menu-edit-0");
+        rt.frame(1.0 / 60.0);
+        click_key(&mut rt, "edit-logo-reset");
+        let dialog = rt.state.edit_logo.as_ref().expect("still editing");
+        assert!(dialog.icon.text.is_empty());
+        assert_eq!(
+            dialog.color,
+            crate::store::default_logo_color("vnc://studio-mac.local:5900")
+        );
+        click_key(&mut rt, "edit-logo-save");
+        for _ in 0..60 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert!(rt.state.edit_logo.is_none());
+        assert_eq!(rt.state.store.connections[0].icon, None);
+        assert_eq!(rt.state.store.connections[0].color, None);
+        let restored = element_fill(&rt, "saved-avatar-0");
+        assert!((restored.0 - original.0).abs() < 1e-5);
+        assert!((restored.1 - original.1).abs() < 1e-5);
+        assert!((restored.2 - original.2).abs() < 1e-5);
+    }
+
+    #[test]
+    fn saved_menu_edit_logo_owns_the_keyboard_and_cancels() {
+        let mut rt = app_runtime(demo());
+        rt.frame(0.0);
+        click_key(&mut rt, "saved-menu-0-trigger");
+        click_key(&mut rt, "saved-menu-edit-0");
+        rt.frame(1.0 / 60.0);
+        assert!(rt.state.edit_logo.as_ref().unwrap().icon.focused);
+        rt.key(rune::KeyEvent {
+            key: Key::Command(','),
+            mods: rune::Mods {
+                cmd: true,
+                ..rune::Mods::default()
+            },
+        });
+        rt.frame(1.0 / 60.0);
+        assert!(!rt.state.settings_open);
+        assert!(rt.state.edit_logo.is_some());
+        click_key(&mut rt, "edit-logo-cancel");
+        rt.frame(1.0 / 60.0);
+        assert!(rt.state.edit_logo.is_none());
+        assert_eq!(rt.state.store.connections[0].icon, None);
+    }
+
+    #[test]
+    fn connection_tiles_match_across_sessions_saved_and_recent() {
+        let mut a = demo();
+        let id = a.push_demo_session(
+            "vnc://studio-mac.local:5900",
+            "Studio Mac",
+            Status::Connected { at: 5.0 },
+            false,
+        );
+        a.active = None;
+        let mut rt = runtime(a);
+        let saved = element_fill(&rt, "saved-avatar-0");
+        let session = element_fill(&rt, &format!("session-avatar-{id}"));
+        let recent = element_fill(&rt, "recent-avatar-1");
+        for other in [session, recent] {
+            assert!(
+                (saved.0 - other.0).abs() < 1e-5,
+                "red {saved:?} vs {other:?}"
+            );
+            assert!(
+                (saved.1 - other.1).abs() < 1e-5,
+                "green {saved:?} vs {other:?}"
+            );
+            assert!(
+                (saved.2 - other.2).abs() < 1e-5,
+                "blue {saved:?} vs {other:?}"
+            );
+        }
+        // A custom logo set on the saved connection reaches the session and history tiles too.
+        rt.update(|s, _| {
+            assert!(s.store.set_connection_logo(0, Some("★"), Some(0x123456)));
+        });
+        for _ in 0..60 {
+            rt.frame(1.0 / 60.0);
+        }
+        let expected = Color::srgb(0x123456);
+        for key in [
+            "saved-avatar-0".to_string(),
+            format!("session-avatar-{id}"),
+            "recent-avatar-1".to_string(),
+        ] {
+            let fill = element_fill(&rt, &key);
+            assert!((fill.0 - expected.r).abs() < 1e-5, "{key}: {fill:?}");
+            assert!((fill.1 - expected.g).abs() < 1e-5, "{key}: {fill:?}");
+            assert!((fill.2 - expected.b).abs() < 1e-5, "{key}: {fill:?}");
+        }
     }
 
     #[test]

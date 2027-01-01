@@ -8,11 +8,48 @@ use serde::{Deserialize, Serialize};
 pub const HISTORY_LIMIT: usize = 30;
 pub const STORE_VERSION: u64 = 1;
 
+/// Avatar tile colours for connections without a custom logo, chosen from the URL hash.
+pub const LOGO_TONES: [u32; 9] = [
+    0x8c2d61, 0x7a1f23, 0x263fa9, 0x361f83, 0x005a6e, 0x723d22, 0x196130, 0x68552b, 0x5c5c5c,
+];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedConnection {
     pub id: String,
     pub name: String,
     pub url: String,
+    /// Optional custom tile label (one or two characters or an emoji).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// Optional custom tile background as 0xRRGGBB.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<u32>,
+}
+
+/// The tile shown for a connection in the sidebar, recent list and session header.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConnectionLogo {
+    pub label: String,
+    pub color: u32,
+}
+
+/// Stable default tile colour for a canonical URL, independent of list position.
+pub fn default_logo_color(canonical: &str) -> u32 {
+    LOGO_TONES[(fnv1a64(canonical) % LOGO_TONES.len() as u64) as usize]
+}
+
+/// The letter shown when a connection has no custom icon: the first alphanumeric character.
+pub fn default_logo_label(name: &str) -> String {
+    name.chars()
+        .find(|c| c.is_alphanumeric())
+        .map(|c| c.to_uppercase().collect::<String>())
+        .unwrap_or_else(|| "?".to_string())
+}
+
+/// Trims a custom tile label and keeps at most two characters; blank means automatic.
+pub fn normalize_logo_icon(text: &str) -> Option<String> {
+    let clean: String = text.trim().chars().take(2).collect();
+    if clean.is_empty() { None } else { Some(clean) }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -160,6 +197,8 @@ impl Store {
                     id: id_for(canonical),
                     name: final_name.to_string(),
                     url: canonical.to_string(),
+                    icon: None,
+                    color: None,
                 });
                 self.connections.len() - 1
             }
@@ -178,6 +217,37 @@ impl Store {
         };
         connection.name = clean.to_string();
         true
+    }
+
+    /// Sets the custom icon and colour for the saved connection at `index`. A blank icon and
+    /// `None` colour restore the automatic logo. Returns false when out of range.
+    pub fn set_connection_logo(
+        &mut self,
+        index: usize,
+        icon: Option<&str>,
+        color: Option<u32>,
+    ) -> bool {
+        let Some(connection) = self.connections.get_mut(index) else {
+            return false;
+        };
+        connection.icon = icon.and_then(normalize_logo_icon);
+        connection.color = color.map(|c| c & 0x00ff_ffff);
+        true
+    }
+
+    /// Resolves the tile for a connection by its canonical URL. A saved connection's custom
+    /// icon and colour apply to its sessions and history entries too, and its saved name gives
+    /// the default initial, so the same connection looks identical everywhere.
+    pub fn logo_for(&self, name: &str, canonical: &str) -> ConnectionLogo {
+        let saved = self.index_of_url(canonical).map(|i| &self.connections[i]);
+        let fallback_name = saved.map(|c| c.name.as_str()).unwrap_or(name);
+        let label = saved
+            .and_then(|c| c.icon.clone())
+            .unwrap_or_else(|| default_logo_label(fallback_name));
+        let color = saved
+            .and_then(|c| c.color)
+            .unwrap_or_else(|| default_logo_color(canonical));
+        ConnectionLogo { label, color }
     }
 
     /// Removes the saved connection at `index`. Returns false when out of range.
@@ -294,6 +364,63 @@ mod tests {
         assert_eq!(s.connections[1].name, "B");
         assert!(!s.rename_connection(5, "Nope"));
         assert_eq!(s.connections.len(), 2);
+    }
+
+    #[test]
+    fn store_logo_defaults_are_stable_and_shared_by_url() {
+        let studio = "vnc://studio:5900";
+        let lab = "vnc://lab:5900";
+        let mut s = Store::new();
+        s.save_connection("Studio Mac", studio, "studio:5900");
+        s.save_connection("Lab box", lab, "lab:5900");
+        let studio_logo = s.logo_for("Studio Mac", studio);
+        assert_eq!(studio_logo.label, "S");
+        assert_eq!(studio_logo.color, default_logo_color(studio));
+        assert!(LOGO_TONES.contains(&studio_logo.color));
+        // The session, saved row and history all resolve to the same logo for the URL.
+        assert_eq!(s.logo_for("Studio Mac", studio), studio_logo);
+        assert_eq!(s.logo_for("Another name", studio), studio_logo);
+        // Moving the saved connection in the list does not change its colour.
+        s.save_connection("First", "vnc://first:5900", "first:5900");
+        assert_eq!(
+            s.logo_for("Studio Mac", studio).color,
+            default_logo_color(studio)
+        );
+        let unsaved = s.logo_for("New host", "vnc://new.example:5900");
+        assert_eq!(unsaved.label, "N");
+        assert_eq!(unsaved.color, default_logo_color("vnc://new.example:5900"));
+        assert_eq!(default_logo_label("  "), "?");
+    }
+
+    #[test]
+    fn store_custom_logo_round_trips_and_resets() {
+        let url = "vnc://studio:5900";
+        let mut s = Store::new();
+        s.save_connection("Studio Mac", url, "studio:5900");
+        assert!(s.set_connection_logo(0, Some("  abcd  "), Some(0xff12_3456)));
+        assert_eq!(s.connections[0].icon.as_deref(), Some("ab"));
+        assert_eq!(s.connections[0].color, Some(0x0012_3456));
+        let back = Store::decode_or_new(&s.encode());
+        assert_eq!(back.connections[0].icon.as_deref(), Some("ab"));
+        assert_eq!(back.connections[0].color, Some(0x0012_3456));
+        let logo = back.logo_for("Studio Mac", url);
+        assert_eq!(logo.label, "ab");
+        assert_eq!(logo.color, 0x0012_3456);
+        assert_eq!(normalize_logo_icon("  "), None);
+        assert_eq!(normalize_logo_icon("🚀"), Some("🚀".into()));
+        // Clearing the icon and colour restores the automatic logo.
+        assert!(back.logo_for("Studio Mac", url) == logo);
+        let mut cleared = back;
+        assert!(cleared.set_connection_logo(0, None, None));
+        let automatic = cleared.logo_for("Studio Mac", url);
+        assert_eq!(automatic.label, "S");
+        assert_eq!(automatic.color, default_logo_color(url));
+        assert!(!cleared.set_connection_logo(99, Some("A"), None));
+        // Older files without icon or colour load with automatic logos.
+        let old = r#"{"version":1,"connections":[{"id":"abc","name":"Studio","url":"vnc://studio:5900"}]}"#;
+        let parsed = Store::decode_or_new(old);
+        assert_eq!(parsed.connections[0].icon, None);
+        assert_eq!(parsed.connections[0].color, None);
     }
 
     #[test]

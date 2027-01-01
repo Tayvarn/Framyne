@@ -27,7 +27,7 @@ Framyne is a desktop VNC client for connecting to remote screens over RFB. It ta
 ## Features
 
 - **Connect by URL** — enter a `vnc://host[:port]` address with inline validation. Port 5900 is used when none is given, and IPv6 literals such as `vnc://[fd7a::1]:5901` are supported.
-- **Saved connections** — optionally name and save an address. Saved rows have a menu to connect (or disconnect when already connected), rename, or delete.
+- **Saved connections** — optionally name and save an address. Saved rows have a menu to connect (or disconnect when already connected), rename, edit the icon and colour, or delete. Each connection keeps the same tile across saved rows, sessions and recent history, with an optional custom icon and colour.
 - **Multiple sessions** — keep several sessions open at once in the sidebar while working on another screen or on Home.
 - **Pop-out windows** — move a connected session into its own resizable window, toggle full screen with `F11`, and dock it back into the main window. Pop-outs keep running when the main window is closed.
 - **Hide local cursor** — optionally hide your computer's pointer over a connected remote screen so only the remote cursor is visible. The local pointer returns over Framyne's controls and when you leave the screen.
