@@ -11,7 +11,7 @@ The design follows a few principles:
 
 ## Layout
 
-**Sidebar.** The sidebar holds the Framyne window-cursor mark and Outfit wordmark, the collapse toggle, a **Home** row, the **Sessions** list, the **Saved** list, and the **Settings** row with the version footer. Toggling the sidebar updates the **Sidebar on launch** setting. When collapsed, a floating button restores it. Saved connection rows have a three-dot menu with **Connect** (or **Disconnect** when that address already has a session), **Rename** and **Delete**.
+**Sidebar.** The sidebar holds the Framyne window-cursor mark and Outfit wordmark, the collapse toggle, a **Home** row, the **Sessions** list, the **Saved** list, and the **Settings** row with the version footer. Toggling the sidebar updates the **Sidebar on launch** setting. When collapsed, a floating button restores it. Saved connection rows have a three-dot menu with **Connect** (or **Disconnect** when that address already has a session), **Rename**, **Edit** and **Delete**. A connection's tile follows its canonical URL, so saved rows, session rows, the session header and recent history show the same tile; **Edit** can set a custom one- or two-character icon or emoji and background colour.
 
 **Home.** The connect form has the title "Connect to a screen", a URL field with inline validation, a **Connect** button, optional name and password fields, **Remember password** and **Save connection** switches, and a keychain note. **Remember password** stays disabled until a password is entered. Below it, **Recent connections** groups history into Today, Yesterday and Older; a search field beside the heading filters the list, and **Clear** empties it. With no history, a short empty-state note replaces the list.
 
@@ -24,12 +24,12 @@ The design follows a few principles:
 **Settings.** The Settings screen has a rail with **Back to app**, a search field and grouped navigation for **General**, **Appearance**, **Layout**, **Shortcuts** and **About**. Typing in search replaces the navigation with matching setting rows and opens the chosen page. Pages use a title, a one-line description, a card of hairline-separated rows with the control on the right, and a footer with the Tayvarn lockup and "Made by Tayvarn".
 
 - **General** — default states for Remember password and Save connection, automatic reconnect, **Hide local cursor**, and **Clear history**.
-- **Appearance** — **Color scheme** (Dark / Light), a read-only Font (`Outfit`) row, **Zoom** (90–125%) and **Reduce motion** (System / On / Off).
+- **Appearance** — **Color scheme** (Dark / Light), a read-only Font (`Outfit`) row, **Font smoothing** (thinner grayscale text than the macOS default, on by default), **Zoom** (90–125%) and **Reduce motion** (System / On / Off).
 - **Layout** — **Sidebar side** (Left / Right), **Sidebar on launch**, **Compact rows**, and **Session footer**. Compact rows uses denser sidebar and recent rows with smaller tiles and tighter group spacing; while it is enabled, **Show avatars in compact rows** and **Show recent details in compact rows** can hide avatars or addresses and times for a text-only list.
 - **Shortcuts** — the window-level keyboard shortcuts: new connection, open settings, zoom in/out/reset, close session and back to app.
 - **About** — version, **Check for updates** with the GitHub release status and **Download update** when a newer release exists, plus Fonts, License and Source rows.
 
-**Dialogs and toasts.** Rename uses a small modal dialog with a text field and **Cancel** / **Rename**. Toasts, such as the notice when the system password store is unavailable, appear with a title, description, icon and close button.
+**Dialogs and toasts.** Rename uses a small modal dialog with a text field and **Cancel** / **Rename**. Edit uses a modal with a live tile preview, an icon field, a colour picker with suggested swatches, and **Reset** / **Cancel** / **Save**. Toasts, such as the notice when the system password store is unavailable, appear with a title, description, icon and close button.
 
 Settings are saved with connections and history in `framyne.json`; older files without newer settings keys load with defaults. See [BRANDING.md](BRANDING.md) for colour, typography and voice guidelines.
 
@@ -60,7 +60,7 @@ Screenshots are rendered headlessly from the app's own Rune scenes at 1180 × 76
 
 ## Platform notes
 
-- The shell clears only the corner overlaid window controls cover on macOS traffic lights and similar caption buttons: the sidebar header brand and toggle and the floating restore button sit just below the controls, and the main panel moves from its 8 pt top inset to 16 pt only while its own side is under them. A revealed full-screen menu bar still reserves its height across the top.
+- The shell clears only the corner overlaid window controls cover on macOS traffic lights and similar caption buttons: the sidebar header brand and toggle and the floating restore button sit just below the controls, and when the main panel's own side is under them its whole inset card moves below them from its normal 8 pt top inset to 26 pt. A revealed full-screen menu bar still reserves its height across the top.
 - On macOS, pop-outs use a standard titled window so the traffic lights sit in the title bar rather than over the remote screen. Other platforms keep their native window frames.
 - Rune's accessibility roles and labels are set on controls, though screen-reader coverage is not yet part of the test suite.
 

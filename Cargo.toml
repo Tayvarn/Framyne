@@ -38,7 +38,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c
   "virtual-list",
   "x11",
 ] }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c4d26620386d70ade7e6", default-features = false, features = ["menu"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c4d26620386d70ade7e6", default-features = false, features = ["extra-widgets", "menu"] }
 # Framyne's theme package (token sets, fonts, icon catalog) from Rune, imported under a
 # Framyne name so the app source carries no other product's name.
 framyne-theme = { package = "rune-theme-opencode", git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c4d26620386d70ade7e6", features = ["slim-web-icons"] }
