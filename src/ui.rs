@@ -13,8 +13,8 @@ use crate::update;
 use framyne_theme::icons as theme_icons;
 use rune::tok::motion;
 use rune::{
-    Color, Cursor, Cx, El, Icon, Key, Phase, PointerButton, ScrollSpec, Shadow, Spring, TextStyle,
-    Transition, Tx, col, el, icon, row, rule, text,
+    Anim, Color, Cursor, Cx, El, Icon, Key, Phase, PointerButton, ScrollSpec, Shadow, Spring,
+    TextStyle, Transition, Tx, col, el, icon, row, rule, text,
 };
 use rune_kit::{
     Button, ButtonVariant, ColorPicker, ControlSize, Dialog, Field, Hsv, IconButton,
@@ -1376,6 +1376,7 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
     let compact = st.compact_rows;
     let show_avatar = !compact || st.compact_show_avatars;
     let show_details = !compact || st.compact_show_details;
+    let blur_address = st.blur_recent_addresses && s.recent_hover != Some(index);
     let name = s.store.history_name(h);
     let logo = s.store.logo_for(name, &h.url);
     let addr = h.url.strip_prefix("vnc://").unwrap_or(&h.url).to_string();
@@ -1399,6 +1400,13 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
         .focus_ring(2.0, 1.0, c.border_focus)
         .transition(Transition::opacity())
         .opacity_motion(Spring::new(0.18, 0.0))
+        .on_hover_change(move |s: &mut App, entered: bool, _: &mut Tx| {
+            if entered {
+                s.recent_hover = Some(index);
+            } else if s.recent_hover == Some(index) {
+                s.recent_hover = None;
+            }
+        })
         .on_press(move |s: &mut App| s.connect_recent(index));
     if show_avatar {
         r = r.child(
@@ -1428,18 +1436,19 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
         name_text.grow(1.0)
     });
     if show_details {
+        let mut address = text(addr)
+            .key(format!("recent-address-{index}"))
+            .font(if compact { k.ty.ui_compact } else { k.ty.ui })
+            .color(c.text_muted)
+            .truncate()
+            .shrink()
+            .min_w(0.0)
+            .blur_motion(Anim::INSTANT);
+        if blur_address {
+            address = address.blur(3.0);
+        }
         r = r
-            .child(
-                row().grow(1.0).shrink().min_w(0.0).child(
-                    text(addr)
-                        .key(format!("recent-address-{index}"))
-                        .font(if compact { k.ty.ui_compact } else { k.ty.ui })
-                        .color(c.text_muted)
-                        .truncate()
-                        .shrink()
-                        .min_w(0.0),
-                ),
-            )
+            .child(row().grow(1.0).shrink().min_w(0.0).child(address))
             .child(
                 text(when)
                     .key(format!("recent-time-{index}"))
@@ -2256,6 +2265,11 @@ const SETTINGS_INDEX: &[SettingEntry] = &[
         page: SettingsPage::General,
     },
     SettingEntry {
+        title: "Blur recent addresses",
+        description: "Blur the address on recent connections until you hover over the row.",
+        page: SettingsPage::General,
+    },
+    SettingEntry {
         title: "Connection history",
         description: "Recent connections stored on this computer.",
         page: SettingsPage::General,
@@ -2740,6 +2754,22 @@ fn settings_general(s: &App, k: &Kit) -> El {
                 setting_switch(k, "settings-hide-local-cursor", st.hide_local_cursor, |s| {
                     s.update_settings(|st| st.hide_local_cursor = !st.hide_local_cursor);
                 }),
+            ),
+            setting_row(
+                k,
+                "blur-recent-addresses",
+                "Blur recent addresses",
+                "Blur the address on recent connections until you hover over the row.",
+                setting_switch(
+                    k,
+                    "settings-blur-recent-addresses",
+                    st.blur_recent_addresses,
+                    |s| {
+                        s.update_settings(|st| {
+                            st.blur_recent_addresses = !st.blur_recent_addresses
+                        });
+                    },
+                ),
             ),
             setting_row(k, "history", "Connection history", &history_desc, clear),
         ],
@@ -3683,6 +3713,49 @@ mod tests {
             w.cursor()
         });
         assert_eq!(popout, Some(Cursor::Default));
+    }
+
+    #[test]
+    fn recent_addresses_blur_until_hovered_and_setting_toggles_it() {
+        let mut a = demo();
+        a.open_settings(SettingsPage::General);
+        let mut rt = runtime(a);
+        assert!(rt.state.store.settings.blur_recent_addresses);
+        click_key(&mut rt, "settings-blur-recent-addresses");
+        assert!(!rt.state.store.settings.blur_recent_addresses);
+        click_key(&mut rt, "settings-blur-recent-addresses");
+        assert!(rt.state.store.settings.blur_recent_addresses);
+
+        // Every recent address starts blurred; hovering a row reveals only its address.
+        let mut rt = runtime(demo());
+        assert!(element_blur(&rt, "recent-address-0") > 0.0);
+        assert!(element_blur(&rt, "recent-address-1") > 0.0);
+        let (x, y) = rt.find("recent-0").expect("recent row");
+        rt.pointer_move(x, y);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.state.recent_hover, Some(0));
+        assert_eq!(element_blur(&rt, "recent-address-0"), 0.0);
+        assert!(element_blur(&rt, "recent-address-1") > 0.0);
+
+        let (x1, y1) = rt.find("recent-1").expect("second recent row");
+        rt.pointer_move(x1, y1);
+        rt.frame(1.0 / 60.0);
+        assert!(element_blur(&rt, "recent-address-0") > 0.0);
+        assert_eq!(element_blur(&rt, "recent-address-1"), 0.0);
+
+        let (hx, hy) = rt.find("home-search").expect("search field");
+        rt.pointer_move(hx, hy);
+        rt.frame(1.0 / 60.0);
+        assert!(element_blur(&rt, "recent-address-0") > 0.0);
+        assert!(element_blur(&rt, "recent-address-1") > 0.0);
+
+        // Turning the setting off shows every address without hovering.
+        rt.update(|s, _| {
+            s.update_settings(|st| st.blur_recent_addresses = false);
+        });
+        rt.frame(0.0);
+        assert_eq!(element_blur(&rt, "recent-address-0"), 0.0);
+        assert_eq!(element_blur(&rt, "recent-address-1"), 0.0);
     }
 
     #[test]
@@ -4640,6 +4713,14 @@ mod tests {
             .find(|e| e.key.as_deref() == Some(key))
             .unwrap_or_else(|| panic!("missing element {key:?}"))
             .rect
+    }
+
+    fn element_blur(rt: &Runtime<App>, key: &str) -> f32 {
+        rt.elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing element {key:?}"))
+            .blur
     }
 
     #[test]

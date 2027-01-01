@@ -257,6 +257,8 @@ pub struct App {
     /// Pointer buttons currently held on the remote stage (RFB mask bits).
     pub held_mask: u8,
     pub saved_hover: Option<usize>,
+    /// Index of the hovered recent connection on the home page, if any.
+    pub recent_hover: Option<usize>,
     /// Queue keyboard focus onto the address field on the next poll.
     pub focus_home: bool,
     /// Whether the sidebar is expanded.
@@ -331,6 +333,7 @@ impl App {
             star_rx,
             held_mask: 0,
             saved_hover: None,
+            recent_hover: None,
             focus_home: true,
             sidebar_open: true,
             home_search: TextEdit::new(""),
@@ -775,6 +778,7 @@ impl App {
     }
 
     pub fn connect_recent(&mut self, index: usize) {
+        self.recent_hover = None;
         let Some(entry) = self.store.history.get(index).cloned() else {
             return;
         };
@@ -916,6 +920,7 @@ impl App {
 
     pub fn clear_history(&mut self) {
         self.store.clear_history();
+        self.recent_hover = None;
         self.persist();
     }
 
@@ -928,6 +933,7 @@ impl App {
         self.settings_open = false;
         self.active = None;
         self.held_mask = 0;
+        self.recent_hover = None;
     }
 
     /// Opens the home launcher with an empty form, ready to type an address.
@@ -935,6 +941,7 @@ impl App {
         self.settings_open = false;
         self.active = None;
         self.held_mask = 0;
+        self.recent_hover = None;
         self.form.reset();
         self.apply_form_defaults();
         self.focus_home = true;
@@ -952,6 +959,7 @@ impl App {
         self.settings_search = TextEdit::new("");
         self.close_selects();
         self.held_mask = 0;
+        self.recent_hover = None;
         // Opening About checks GitHub straight away when the runtime waker is available.
         if page == SettingsPage::About
             && self.waker.is_some()
