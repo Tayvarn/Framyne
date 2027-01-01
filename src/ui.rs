@@ -137,6 +137,13 @@ fn kit_for(s: &App) -> &'static Kit {
     crate::brand::kit(s.is_dark())
 }
 
+/// Applies the font-smoothing preference to every glyph in a window, including overlays.
+fn with_font_smoothing(root: El, s: &App) -> El {
+    root.font_smoothing(crate::brand::font_smoothing_mode(
+        s.store.settings.font_smoothing,
+    ))
+}
+
 /// Brand mark ink for the active scheme: white on dark grounds, Framyne blue on light.
 fn brand_ink(dark: bool) -> Color {
     crate::brand::brand_ink(dark)
@@ -275,9 +282,12 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     if chrome.top > 0.0 {
         shell = shell.pt(chrome.top);
     }
-    rune_kit::root(
-        shell.child(base).key("root").on_key_preview(global_key),
-        overlays,
+    with_font_smoothing(
+        rune_kit::root(
+            shell.child(base).key("root").on_key_preview(global_key),
+            overlays,
+        ),
+        s,
     )
 }
 
@@ -1901,17 +1911,19 @@ pub fn popout_view(s: &App, cx: &mut Cx<App>) -> El {
         .window_key()
         .and_then(crate::app::session_id_from_window_key);
     let Some(sess) = id.and_then(|id| s.session(id)) else {
-        return el()
-            .key("popout-root")
-            .w_full()
-            .h_full()
-            .fill(c.bg_deep)
-            .center()
-            .child(
-                text("This session is closed.")
-                    .font(k.ty.ui)
-                    .color(c.text_muted),
-            );
+        return with_font_smoothing(
+            el().key("popout-root")
+                .w_full()
+                .h_full()
+                .fill(c.bg_deep)
+                .center()
+                .child(
+                    text("This session is closed.")
+                        .font(k.ty.ui)
+                        .color(c.text_muted),
+                ),
+            s,
+        );
     };
     let id = sess.id;
     let ratio = if sess.fb_h > 0 {
@@ -2007,7 +2019,7 @@ pub fn popout_view(s: &App, cx: &mut Cx<App>) -> El {
                 .build(k)
                 .key("popout-dock"),
         );
-    root.child(chrome)
+    with_font_smoothing(root.child(chrome), s)
 }
 
 /// Shortcuts local to a pop-out window: F11 toggles full screen and the primary modifier + W
@@ -2073,6 +2085,11 @@ const SETTINGS_INDEX: &[SettingEntry] = &[
     SettingEntry {
         title: "Font",
         description: "Outfit, the interface typeface bundled with Framyne.",
+        page: SettingsPage::Appearance,
+    },
+    SettingEntry {
+        title: "Font smoothing",
+        description: "Use thinner grayscale text smoothing instead of the macOS default.",
         page: SettingsPage::Appearance,
     },
     SettingEntry {
@@ -2602,6 +2619,15 @@ fn settings_appearance(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
                 "Font",
                 "The interface typeface, bundled with Framyne.",
                 read_only_field(k, "Outfit"),
+            ),
+            setting_row(
+                k,
+                "font-smoothing",
+                "Font smoothing",
+                "Use thinner grayscale text smoothing instead of the macOS default.",
+                setting_switch(k, "settings-font-smoothing", st.font_smoothing, |s| {
+                    s.update_settings(|st| st.font_smoothing = !st.font_smoothing);
+                }),
             ),
             setting_row(
                 k,
@@ -3391,8 +3417,40 @@ mod tests {
         assert!(rt.find("setting-mono-font").is_none());
         // The real controls stay interactive.
         assert!(rt.find("settings-color-scheme-trigger").is_some());
+        assert!(rt.find("settings-font-smoothing").is_some());
         assert!(rt.find("settings-zoom-trigger").is_some());
         assert!(rt.find("settings-reduce-motion-trigger").is_some());
+    }
+
+    #[test]
+    fn settings_font_smoothing_switch_changes_text_smoothing() {
+        let mut a = demo();
+        a.open_settings(SettingsPage::Appearance);
+        let mut rt = runtime(a);
+        assert!(rt.state.store.settings.font_smoothing);
+        assert_eq!(
+            with_font_smoothing(el(), &rt.state).font_smoothing_value(),
+            Some(rune::FontSmoothing::Off)
+        );
+        assert!(rt.find("setting-font-smoothing").is_some());
+        click_key(&mut rt, "settings-font-smoothing");
+        rt.frame(1.0 / 60.0);
+        assert!(!rt.state.store.settings.font_smoothing);
+        assert_eq!(
+            with_font_smoothing(el(), &rt.state).font_smoothing_value(),
+            Some(rune::FontSmoothing::On)
+        );
+        // The rail search finds the row through the settings index.
+        rt.update(|s, _| {
+            s.open_settings(SettingsPage::General);
+            s.settings_search = rune::TextEdit::new("font smoothing");
+        });
+        rt.frame(1.0 / 60.0);
+        let idx = SETTINGS_INDEX
+            .iter()
+            .position(|e| e.title == "Font smoothing")
+            .expect("font smoothing in the settings index");
+        assert!(rt.find(&format!("settings-result-{idx}")).is_some());
     }
 
     #[test]

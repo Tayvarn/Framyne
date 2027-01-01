@@ -1,7 +1,7 @@
 //! Framyne's brand: the window-cursor mark, brand palette, Outfit typography and the
 //! rune-kit theme built from them.
 
-use rune::{Color, El, Icon, TextStyle, icon};
+use rune::{Color, El, FontSmoothing, Icon, TextStyle, icon};
 use rune_kit::{Kit, Type};
 use std::sync::OnceLock;
 
@@ -47,6 +47,17 @@ pub fn brand_ink(dark: bool) -> Color {
         Color::srgb(WHITE)
     } else {
         brand_blue()
+    }
+}
+
+/// Glyph rasterisation for the Appearance page's Font smoothing setting. On, the default,
+/// draws thinner grayscale text like a browser's `-webkit-font-smoothing: antialiased`; off
+/// keeps the heavier CoreText-style macOS default.
+pub fn font_smoothing_mode(thin: bool) -> FontSmoothing {
+    if thin {
+        FontSmoothing::Off
+    } else {
+        FontSmoothing::On
     }
 }
 
