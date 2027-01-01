@@ -1,0 +1,16 @@
+.blood/
+*.exe
+*.dll
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+/dist/
+/build/
+/framyne
+.DS_Store
+__pycache__/
+
+# Rust build output
+/target/

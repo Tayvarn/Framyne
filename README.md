@@ -1,0 +1,104 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/wordmark-light.svg">
+    <img src="branding/wordmark-dark.svg" alt="Framyne" width="400">
+  </picture>
+</p>
+
+<p align="center">
+  <strong>A fast, native VNC client for Windows, macOS and Linux.</strong><br>
+  Built in Rust with <a href="https://github.com/anomalyco/rune">Rune</a>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/tayvarn/framyne/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tayvarn/framyne?style=flat-square&color=0369C9"></a>
+  <a href="https://github.com/tayvarn/framyne/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/tayvarn/framyne/ci.yml?branch=main&style=flat-square&label=ci"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-071521?style=flat-square"></a>
+</p>
+
+![Framyne home](docs/design/01-home.png)
+
+![Framyne settings](docs/design/10-settings-layout.png)
+
+![Framyne in light mode](docs/design/15-home-light.png)
+
+Framyne is a desktop VNC client for connecting to remote screens over RFB. It talks to standard RFB 3.3, 3.7 and 3.8 servers with no authentication or VNC Authentication, and shows the remote framebuffer in a native window built with Rune and `rune-kit`.
+
+## Features
+
+- **Connect by URL** — enter a `vnc://host[:port]` address with inline validation. Port 5900 is used when none is given, and IPv6 literals such as `vnc://[fd7a::1]:5901` are supported.
+- **Saved connections** — optionally name and save an address. Saved rows have a menu to connect (or disconnect when already connected), rename, or delete.
+- **Multiple sessions** — keep several sessions open at once in the sidebar while working on another screen or on Home.
+- **Pop-out windows** — move a connected session into its own resizable window, toggle full screen with `F11`, and dock it back into the main window. Pop-outs keep running when the main window is closed.
+- **Passwords** — connect to servers using no authentication or VNC Authentication. **Remember password** stores secrets in the operating system's secure store: macOS Keychain, Windows Credential Manager, or Linux Secret Service via `secret-tool`. Passwords are never written to Framyne's config file, history or logs.
+- **History** — recent connection attempts are grouped by day, searchable, and ready to reconnect. Up to 30 entries are kept.
+- **Appearance and layout** — dark and light color schemes, interface zoom from 90% to 125%, reduced motion, sidebar side and startup state, compact rows (with optional avatars and recent details), and the session footer.
+- **Settings** — searchable panes for General, Appearance, Layout, Shortcuts and About. The About pane shows the app version and checks GitHub Releases for updates, with a link to download a newer release.
+- **Keyboard shortcuts** — open a new connection (`⌘N` / `Ctrl+N`), open Settings (`⌘,` / `Ctrl+,`), zoom in and out (`⌘+` / `⌘-`, or `Ctrl++` / `Ctrl+-`, with `⌘0` / `Ctrl+0` to reset), close the active session (`⌘W` / `Ctrl+W`), and leave Settings with `Esc`.
+- **Native interface** — built with Rune's `rune-kit` components and theme tokens. See [docs/DESIGN.md](docs/DESIGN.md).
+- **Star Framyne** — with two or more sessions open, Framyne checks the GitHub CLI (`gh`) for whether you already starred the MIT-licensed [Framyne repository](https://github.com/tayvarn/framyne). If you have not, a toast offers a **Star on GitHub** button that stars it through `gh`; if you already starred it, the toast never appears.
+
+## Installation
+
+Download the archive for your platform from the [latest release](https://github.com/tayvarn/framyne/releases/latest):
+
+| Platform | Artifact |
+| --- | --- |
+| Linux x86-64 | `framyne-<version>-linux-x86_64.tar.gz` |
+| macOS arm64 | `framyne-<version>-macos-arm64.dmg` |
+| Windows x86-64 | `framyne-<version>-windows-x86_64.zip` |
+
+Every release includes `SHA256SUMS.txt` so you can verify your download.
+
+Framyne builds are unsigned (macOS builds are ad-hoc signed only), so Gatekeeper and SmartScreen may warn on first launch. On macOS, open the DMG and drag `Framyne.app` to Applications. If Gatekeeper blocks the first launch, right-click `Framyne.app` and choose **Open**, or clear the quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Framyne.app
+```
+
+Linux builds require a Vulkan driver (lavapipe works), X11 or Wayland, and the desktop libraries fontconfig, FreeType, D-Bus and xkbcommon.
+
+## Build from source
+
+You need Rust 1.99.1 (`rustup` installs it automatically from `rust-toolchain.toml`). On Linux, install the native packages listed in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
+```sh
+cargo build --release --locked
+cargo test --all-targets --locked
+cargo clippy --all-targets --locked -- -D warnings
+bash tests/integration/run.sh target/release/framyne   # requires Docker
+```
+
+The VNC integration tests start real TigerVNC servers in Docker. `scripts/render_design.sh` regenerates the screenshots in `docs/design/` from the app's own scenes.
+
+## Usage
+
+1. Enter an address such as `vnc://192.168.1.20:5900` and press Enter or click **Connect**.
+2. Optionally add a name and password, and enable **Save connection** to keep it in the sidebar.
+3. If the server requires a password, enter it on the **Password required** screen. Enable **Remember password** to save it in your system keychain.
+4. Open more sessions from **Home** or with `⌘N` / `Ctrl+N`. Switch, disconnect or close sessions in the sidebar. Use the pop-out button in a connected session's header to open it in its own window.
+5. Open **Settings** from the gear in the sidebar or with `⌘,` / `Ctrl+,`. Use the rail or search to find a setting. **Back to app** or `Esc` returns to the previous view.
+
+Settings, saved connections and history are stored in `framyne.json`:
+
+| Platform | Location |
+| --- | --- |
+| Linux | `$XDG_CONFIG_HOME/framyne/framyne.json` (default `~/.config/framyne/framyne.json`) |
+| macOS | `~/Library/Application Support/Framyne/framyne.json` |
+| Windows | `%APPDATA%\Framyne\framyne.json` |
+
+## Limitations
+
+- Supports RFB 3.3, 3.7 and 3.8 with security types None and VNC Authentication, and the Raw, CopyRect and DesktopSize encodings. Tight, ZRLE, VeNCrypt, RA2 and TLS are not implemented.
+- No clipboard UI, file transfer, audio, SSH tunnelling or colour-map pixel formats.
+- One main window with sidebar sessions; connected sessions can pop out, but there are no draggable tabs.
+
+## Documentation
+
+- [docs/DESIGN.md](docs/DESIGN.md) — interface overview and screenshots.
+- [docs/BRANDING.md](docs/BRANDING.md) — logo, colours, typography and voice.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, tests, commit style and releases.
+
+## License
+
+[MIT](LICENSE) © 2027 Fraser Griffiths. Framyne is a Tayvarn product. The interface bundles Outfit under the SIL Open Font License 1.1; see [docs/BRANDING.md](docs/BRANDING.md).

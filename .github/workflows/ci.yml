@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its superseded run; pushes to main each get their own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # No debug info in test/check binaries: the fastest links and smallest target dir on the
+  # 2-core CI runners. Release-profile builds are unaffected.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  linux:
+    name: Linux — lint, test, build, integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      # lld links the debug/test binaries noticeably faster than GNU ld.
+      RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install native packages for Rune
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates lld libvulkan1 mesa-vulkan-drivers \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libxext-dev \
+            libfontconfig-dev libfreetype-dev libdbus-1-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Rustfmt
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Unit and headless UI tests
+        run: cargo test --all-targets --locked
+
+      - name: Build release binary
+        env:
+          # Smaller stripped binary: no unwind tables (panic = abort) and lld's ICF / GC.
+          RUSTFLAGS: "-C force-unwind-tables=no -C link-arg=-fuse-ld=lld -C link-arg=-Wl,--gc-sections -C link-arg=-Wl,--icf=all -C link-arg=-Wl,--no-eh-frame-hdr -C link-arg=-Wl,--build-id=none"
+        run: cargo build --release --locked
+
+      - name: Integration tests against TigerVNC in Docker
+        run: bash tests/integration/run.sh "$PWD/target/release/framyne"
+
+  macos:
+    name: macOS — lint, test, build
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Rustfmt
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Unit and headless UI tests
+        run: cargo test --all-targets --locked
+
+      - name: Build release binary
+        env:
+          RUSTFLAGS: "-C force-unwind-tables=no -C link-arg=-Wl,-dead_strip"
+        run: cargo build --release --locked
+
+  windows:
+    name: Windows — lint, test, build
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Unit and headless UI tests
+        run: cargo test --all-targets --locked
+
+      - name: Build release binary
+        run: cargo build --release --locked

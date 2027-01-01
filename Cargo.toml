@@ -1,0 +1,63 @@
+[package]
+name = "framyne"
+version = "0.8.3"
+edition = "2024"
+license = "MIT"
+description = "A fast, minimal cross-platform VNC client built with Rune"
+repository = "https://github.com/tayvarn/framyne"
+rust-version = "1.99"
+
+[features]
+# Design previews and the headless `--snap` CLI: `cargo run --features dev-tools -- --snap ...`.
+# Never enabled in release builds, so the shipped binary stays lean.
+dev-tools = ["rune/tooling", "rune/png"]
+
+[lib]
+name = "framyne"
+path = "src/lib.rs"
+
+[[bin]]
+name = "framyne"
+path = "src/main.rs"
+
+[dependencies]
+# Lean Rune feature set: enough for the kit, the theme crate (json), SVG icons, the
+# Linux X11 backend and the macOS / Windows GPU backends, without the web, media,
+# PDF, spelling or devtools stacks the app never uses.
+rune = { git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c4d26620386d70ade7e6", default-features = false, features = [
+  "css-grid",
+  "dx12-backend",
+  "full-runtime",
+  "icons",
+  "json",
+  "metal-backend",
+  "svg",
+  "text-full",
+  "uber-shaders",
+  "virtual-list",
+  "x11",
+] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c4d26620386d70ade7e6", default-features = false, features = ["menu"] }
+# Framyne's theme package (token sets, fonts, icon catalog) from Rune, imported under a
+# Framyne name so the app source carries no other product's name.
+framyne-theme = { package = "rune-theme-opencode", git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c4d26620386d70ade7e6", features = ["slim-web-icons"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# HTTPS client for the GitHub release update check on Settings → About (rustls, no system TLS).
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[profile.dev]
+opt-level = 1
+# Line tables only in dev and test builds: much faster links than full debug info while
+# backtraces still name source lines. CI sets debug to 0 for the fastest possible links.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

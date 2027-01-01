@@ -1,0 +1,7 @@
+# Link dev and test binaries with lld on Linux: much faster than GNU ld. CI and the release
+# workflow pass their own RUSTFLAGS, which override these.
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "link-arg=-fuse-ld=lld"]
+
+[target.aarch64-unknown-linux-gnu]
+rustflags = ["-C", "link-arg=-fuse-ld=lld"]
