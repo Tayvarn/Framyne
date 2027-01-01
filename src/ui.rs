@@ -2665,9 +2665,8 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
     let search = TextInput::new(&s.settings_search)
         .placeholder("Search")
         .leading_icon(&theme_icons::MAGNIFYING_GLASS)
-        .plain()
         .width(None)
-        .height(32.0)
+        .height(30.0)
         .on_edit(|s: &mut App| &mut s.settings_search)
         .build(k)
         .key("settings-search");
@@ -4816,6 +4815,30 @@ mod tests {
         assert_eq!(rt.state.settings_page, SettingsPage::Appearance);
         assert!(rt.state.settings_search.text.is_empty());
         assert!(rt.find("setting-zoom").is_some());
+    }
+
+    #[test]
+    fn settings_search_matches_home_search_style() {
+        let home = runtime(demo());
+        let home_fill = element_fill(&home, "home-search");
+        let home_rect = element_rect(&home, "home-search");
+
+        let mut a = demo();
+        a.open_settings(SettingsPage::General);
+        let settings = runtime(a);
+        let settings_fill = element_fill(&settings, "settings-search");
+        let settings_rect = element_rect(&settings, "settings-search");
+
+        assert_eq!(
+            settings_fill, home_fill,
+            "settings search box should share the home search fill"
+        );
+        assert!(
+            (settings_rect[3] - home_rect[3]).abs() <= 0.5,
+            "settings search height {} vs home search {}",
+            settings_rect[3],
+            home_rect[3]
+        );
     }
 
     #[test]
