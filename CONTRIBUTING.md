@@ -4,8 +4,6 @@ Thanks for taking the time to contribute. Bug reports, fixes, tests and document
 
 ## Ground rules
 
-- **Never commit secrets.** Do not include passwords, tokens, certificates or keys in the repository, tests, fixtures, screenshots or logs.
-- **Never store passwords in plain text.** Remembered passwords belong only in the operating system's secure store (Keychain, Credential Manager, Secret Service). Settings, history and logs must never contain them.
 - **Keep dependencies minimal.** Framyne uses Rune and its companion crates (`rune-kit` and the theme package, pinned to the same revision), `serde`/`serde_json`, and `ureq` for the update check. New dependencies need a short justification in the pull request: what they replace, their licence, and why the standard library or Rune cannot do it.
 - **Keep the scope focused.** Windows, macOS and Linux desktops; VNC over RFB 3.3/3.7/3.8. Changes to the project name, supported platforms or scope should be agreed with the maintainer first.
 
@@ -30,22 +28,6 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo fmt --check
 cargo run                              # launch the app
 ```
-
-### Project layout
-
-| Path | Purpose |
-| --- | --- |
-| `src/url.rs` | VNC URL parsing and validation |
-| `src/des.rs` | DES for VNC Authentication |
-| `src/rfb.rs` | RFB 3.3/3.7/3.8 protocol state machine |
-| `src/framebuffer.rs` | Pixel format conversion and framebuffer operations |
-| `src/session.rs` | Per-session background worker and frame store |
-| `src/credentials.rs` | OS keychain integration |
-| `src/store.rs`, `src/paths.rs` | Saved connections, history, settings and JSON storage |
-| `src/app.rs` | Application state and session actions |
-| `src/ui.rs` | Rune interface and headless UI tests |
-| `src/update.rs` | App version and GitHub release checks |
-| `tests/integration/` | Docker-based tests against real TigerVNC servers |
 
 ### Integration tests
 
@@ -82,7 +64,7 @@ git tag v0.8.3
 git push origin v0.8.3
 ```
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds Linux x86-64, macOS arm64 and Windows x86-64 artifacts on native runners, writes `SHA256SUMS.txt` and publishes a GitHub Release. The workflow passes the tag as `FRAMYNE_VERSION`, and `build.rs` stamps that version into the app, so the version shown in Framyne always matches the release tag. Do not upload build outputs by hand.
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds Linux x86-64, macOS arm64 and Windows x86-64 artifacts on native runners, writes `SHA256SUMS.txt` and publishes a GitHub Release. The workflow passes the tag as `FRAMYNE_VERSION`, and `build.rs` stamps that version into the app, so the version shown in Framyne always matches the release tag.
 
 The release workflow packages unsigned artifacts (macOS is ad-hoc signed only) and never enables the `dev-tools` feature.
 
@@ -94,5 +76,3 @@ Open an issue at [github.com/tayvarn/framyne/issues](https://github.com/tayvarn/
 - your operating system and desktop session (X11, Wayland, Windows or macOS);
 - the VNC server software and version;
 - steps to reproduce and the exact error message shown by Framyne.
-
-Do not include passwords or other secrets in issues or logs.
