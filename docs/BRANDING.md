@@ -2,7 +2,7 @@
 
 **Tagline:** Remote screens, beautifully framed.
 
-Framyne is a Tayvarn product. The sidebar footer reads "Made by Tayvarn" beside the version, and the About page lists Tayvarn as the maker.
+Framyne is a Tayvarn product. The sidebar footer reads "Made by Tayvarn" beside the version, and the About page shows the official Tayvarn lockup — white on dark, black on light — with a link to [tayvarn.net](https://tayvarn.net).
 
 Always write the product name as **Framyne** — capital F, lowercase `ramyne` — in prose, headings, UI copy, documentation and links (`github.com/Tayvarn/Framyne`). Lowercase `framyne` is reserved for the executable, crate name, config file and paths, identifiers and bundle names where the platform requires it.
 
@@ -22,6 +22,7 @@ The Framyne mark is an open rounded window frame with a cursor arrow entering it
 | Wordmark for light grounds (blue mark, Night text) | [branding/wordmark-dark.svg](../branding/wordmark-dark.svg) |
 | Windows icon | [assets/icons/framyne.ico](../assets/icons/framyne.ico) |
 | macOS icon | [assets/icons/framyne.icns](../assets/icons/framyne.icns) |
+| Tayvarn lockup, from tayvarn.net/brand | [branding/tayvarn-wordmark.svg](../branding/tayvarn-wordmark.svg) |
 
 <p>
   <img src="../branding/icon-512.png" width="96" alt="Framyne icon">

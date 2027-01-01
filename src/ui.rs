@@ -2890,6 +2890,7 @@ fn settings_about(s: &App, k: &Kit) -> El {
             check("Try again"),
         ),
     };
+    let accent = c.text_accent;
     let rows = vec![
         setting_row(
             k,
@@ -2904,7 +2905,26 @@ fn settings_about(s: &App, k: &Kit) -> El {
             "about-maker",
             "Made by",
             "A Tayvarn product. Tayvarn is a British software company.",
-            value_text(k, "Tayvarn"),
+            col()
+                .key("about-tayvarn")
+                .items_end()
+                .gap(4.0)
+                .child(crate::brand::tayvarn_wordmark(20.0, s.is_dark()))
+                .child(
+                    Button::new("tayvarn.net")
+                        .variant(ButtonVariant::Ghost)
+                        .control_size(ControlSize::Small)
+                        .skin_with(move |skin| skin.ink(accent).icon(accent))
+                        .trailing_with(|ink| {
+                            icon(&theme_icons::OUTLINE_ARROW_UP_RIGHT, 12.0).color(ink)
+                        })
+                        .help("Open https://tayvarn.net")
+                        .on_press(|s: &mut App| {
+                            s.open_tayvarn_website();
+                        })
+                        .build(k)
+                        .key("about-tayvarn-link"),
+                ),
         ),
         setting_row(
             k,
@@ -4408,12 +4428,39 @@ mod tests {
         a.open_settings(SettingsPage::About);
         let rt = runtime(a);
         assert!(rt.find("setting-about-maker").is_some());
+        let wordmark = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("tayvarn-wordmark"))
+            .expect("Tayvarn wordmark");
+        assert_eq!(wordmark.role, "img");
+        assert_eq!(wordmark.label.as_deref(), Some("Tayvarn"));
+        assert!(
+            wordmark.rect[2] > wordmark.rect[3] * 4.0,
+            "Tayvarn lockup keeps its wide aspect ratio: {:?}",
+            wordmark.rect
+        );
+        let link = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some("about-tayvarn-link"))
+            .expect("About link to Tayvarn");
+        assert_eq!(link.role, "button");
+        assert_eq!(link.label.as_deref(), Some("tayvarn.net"));
         assert!(
             rt.elements()
                 .iter()
                 .any(|e| e.text.as_deref() == Some("github.com/Tayvarn/Framyne")),
             "About source points at the Tayvarn repository"
         );
+
+        // The lockup is present in light mode too.
+        let mut light = demo();
+        light.store.settings.color_scheme = "light".into();
+        light.open_settings(SettingsPage::About);
+        let light_rt = runtime(light);
+        assert!(light_rt.find("tayvarn-wordmark").is_some());
+        assert!(light_rt.find("about-tayvarn-link").is_some());
     }
 
     #[test]

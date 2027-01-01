@@ -27,7 +27,7 @@ The design follows a few principles:
 - **Appearance** — **Color scheme** (Dark / Light), a read-only Font (`Outfit`) row, **Zoom** (90–125%) and **Reduce motion** (System / On / Off).
 - **Layout** — **Sidebar side** (Left / Right), **Sidebar on launch**, **Compact rows**, and **Session footer**. Compact rows uses denser sidebar and recent rows with smaller tiles and tighter group spacing; while it is enabled, **Show avatars in compact rows** and **Show recent details in compact rows** can hide avatars or addresses and times for a text-only list.
 - **Shortcuts** — the window-level keyboard shortcuts: new connection, open settings, zoom in/out/reset, close session and back to app.
-- **About** — version, **Check for updates** with the GitHub release status and **Download update** when a newer release exists, plus Made by, Fonts, License and Source rows.
+- **About** — version, **Check for updates** with the GitHub release status and **Download update** when a newer release exists, plus Made by (the official Tayvarn lockup linking to tayvarn.net), Fonts, License and Source rows.
 
 **Dialogs and toasts.** Rename uses a small modal dialog with a text field and **Cancel** / **Rename**. Toasts, such as the notice when the system password store is unavailable, appear with a title, description, icon and close button.
 
