@@ -5,7 +5,7 @@ use crate::keys::{NamedKey, keysym_char, keysym_named};
 use crate::paths;
 use crate::session::{FrameStore, SpawnArgs, WorkerCmd, WorkerEvent, spawn};
 use crate::star::{self, StarEvent};
-use crate::store::{Settings, Store, ZOOM_LEVELS};
+use crate::store::{Settings, Store, ZOOM_LEVELS, default_logo_color, normalize_logo_icon};
 use crate::timefmt;
 use crate::update;
 use crate::url;
@@ -64,6 +64,16 @@ pub struct RenameDialog {
     pub name: TextEdit,
     /// Validation message shown under the field.
     pub error: String,
+}
+
+/// The edit logo dialog for a saved connection.
+pub struct EditLogoDialog {
+    /// Index of the saved connection whose tile is being edited.
+    pub index: usize,
+    /// Custom tile label; blank falls back to the connection's initial.
+    pub icon: TextEdit,
+    /// Tile background colour as 0xRRGGBB.
+    pub color: u32,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -257,6 +267,8 @@ pub struct App {
     pub saved_menu: Option<usize>,
     /// Open rename dialog for a saved connection, if any.
     pub rename: Option<RenameDialog>,
+    /// Open edit logo dialog for a saved connection, if any.
+    pub edit_logo: Option<EditLogoDialog>,
     /// Whether the Settings screen is showing in the main panel.
     pub settings_open: bool,
     /// The page open on the Settings screen.
@@ -324,6 +336,7 @@ impl App {
             home_search: TextEdit::new(""),
             saved_menu: None,
             rename: None,
+            edit_logo: None,
             settings_open: false,
             settings_page: SettingsPage::General,
             settings_search: TextEdit::new(""),
@@ -829,6 +842,66 @@ impl App {
             self.persist();
         }
         self.rename = None;
+    }
+
+    /// Opens the edit logo dialog for the saved connection at `index`.
+    pub fn open_edit_logo(&mut self, index: usize) {
+        self.saved_menu = None;
+        let Some(entry) = self.store.connections.get(index) else {
+            return;
+        };
+        let color = entry
+            .color
+            .unwrap_or_else(|| default_logo_color(&entry.url));
+        let mut icon = TextEdit::new("");
+        if let Some(custom) = &entry.icon {
+            set_text(&mut icon, custom);
+        }
+        self.edit_logo = Some(EditLogoDialog { index, icon, color });
+    }
+
+    /// Dismisses the edit logo dialog without changing the saved connection.
+    pub fn close_edit_logo(&mut self) {
+        self.edit_logo = None;
+    }
+
+    /// Restores the automatic initial and default colour in the open edit logo dialog.
+    pub fn reset_edit_logo(&mut self) {
+        let Some(dialog) = self.edit_logo.as_ref() else {
+            return;
+        };
+        let index = dialog.index;
+        let Some(entry) = self.store.connections.get(index) else {
+            return;
+        };
+        let color = default_logo_color(&entry.url);
+        if let Some(dialog) = self.edit_logo.as_mut() {
+            set_text(&mut dialog.icon, "");
+            dialog.color = color;
+        }
+    }
+
+    /// Applies the icon and colour in the edit logo dialog to the saved connection.
+    pub fn submit_edit_logo(&mut self) {
+        let Some(dialog) = self.edit_logo.as_ref() else {
+            return;
+        };
+        let index = dialog.index;
+        let Some(entry) = self.store.connections.get(index) else {
+            self.edit_logo = None;
+            return;
+        };
+        let default_color = default_logo_color(&entry.url);
+        let icon = normalize_logo_icon(&dialog.icon.text);
+        let color = dialog.color & 0x00ff_ffff;
+        let color = (color != default_color).then_some(color);
+        if self
+            .store
+            .set_connection_logo(index, icon.as_deref(), color)
+        {
+            self.persist();
+        }
+        self.edit_logo = None;
     }
 
     pub fn clear_history(&mut self) {
@@ -2091,6 +2164,49 @@ mod tests {
         // A stale index does not panic or change anything.
         a.open_rename(99);
         assert!(a.rename.is_none());
+    }
+
+    #[test]
+    fn app_edits_saved_connection_logo_and_resets_defaults() {
+        let mut a = app_with_demo();
+        let url = "vnc://studio-mac.local:5900";
+        let default_color = default_logo_color(url);
+        a.saved_menu = Some(0);
+        a.open_edit_logo(0);
+        assert_eq!(a.saved_menu, None);
+        let dialog = a.edit_logo.as_ref().expect("edit logo dialog");
+        assert_eq!(dialog.index, 0);
+        assert_eq!(dialog.color, default_color);
+        assert!(dialog.icon.text.is_empty());
+        // Save a custom icon and colour; the logo applies by URL everywhere.
+        set_text(&mut a.edit_logo.as_mut().unwrap().icon, "🚀");
+        a.edit_logo.as_mut().unwrap().color = 0x123456;
+        a.submit_edit_logo();
+        assert!(a.edit_logo.is_none());
+        assert_eq!(a.store.connections[0].icon.as_deref(), Some("🚀"));
+        assert_eq!(a.store.connections[0].color, Some(0x123456));
+        let logo = a.store.logo_for("Studio Mac", url);
+        assert_eq!((logo.label.as_str(), logo.color), ("🚀", 0x123456));
+        // Reopening shows the current custom logo; reset restores automatic values.
+        a.open_edit_logo(0);
+        let dialog = a.edit_logo.as_ref().unwrap();
+        assert_eq!(dialog.icon.text, "🚀");
+        assert_eq!(dialog.color, 0x123456);
+        a.reset_edit_logo();
+        let dialog = a.edit_logo.as_ref().unwrap();
+        assert!(dialog.icon.text.is_empty());
+        assert_eq!(dialog.color, default_color);
+        a.submit_edit_logo();
+        assert_eq!(a.store.connections[0].icon, None);
+        assert_eq!(a.store.connections[0].color, None);
+        // Cancel leaves the connection untouched, and stale indices open nothing.
+        a.open_edit_logo(0);
+        set_text(&mut a.edit_logo.as_mut().unwrap().icon, "X");
+        a.close_edit_logo();
+        assert!(a.edit_logo.is_none());
+        assert_eq!(a.store.connections[0].icon, None);
+        a.open_edit_logo(99);
+        assert!(a.edit_logo.is_none());
     }
 
     #[test]

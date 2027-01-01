@@ -11,7 +11,7 @@ The design follows a few principles:
 
 ## Layout
 
-**Sidebar.** The sidebar holds the Framyne window-cursor mark and Outfit wordmark, the collapse toggle, a **Home** row, the **Sessions** list, the **Saved** list, and the **Settings** row with the version footer. Toggling the sidebar updates the **Sidebar on launch** setting. When collapsed, a floating button restores it. Saved connection rows have a three-dot menu with **Connect** (or **Disconnect** when that address already has a session), **Rename** and **Delete**.
+**Sidebar.** The sidebar holds the Framyne window-cursor mark and Outfit wordmark, the collapse toggle, a **Home** row, the **Sessions** list, the **Saved** list, and the **Settings** row with the version footer. Toggling the sidebar updates the **Sidebar on launch** setting. When collapsed, a floating button restores it. Saved connection rows have a three-dot menu with **Connect** (or **Disconnect** when that address already has a session), **Rename**, **Edit** and **Delete**. A connection's tile follows its canonical URL, so saved rows, session rows, the session header and recent history show the same tile; **Edit** can set a custom one- or two-character icon or emoji and background colour.
 
 **Home.** The connect form has the title "Connect to a screen", a URL field with inline validation, a **Connect** button, optional name and password fields, **Remember password** and **Save connection** switches, and a keychain note. **Remember password** stays disabled until a password is entered. Below it, **Recent connections** groups history into Today, Yesterday and Older; a search field beside the heading filters the list, and **Clear** empties it. With no history, a short empty-state note replaces the list.
 
@@ -29,7 +29,7 @@ The design follows a few principles:
 - **Shortcuts** — the window-level keyboard shortcuts: new connection, open settings, zoom in/out/reset, close session and back to app.
 - **About** — version, **Check for updates** with the GitHub release status and **Download update** when a newer release exists, plus Made by, Fonts, License and Source rows.
 
-**Dialogs and toasts.** Rename uses a small modal dialog with a text field and **Cancel** / **Rename**. Toasts, such as the notice when the system password store is unavailable, appear with a title, description, icon and close button.
+**Dialogs and toasts.** Rename uses a small modal dialog with a text field and **Cancel** / **Rename**. Edit uses a modal with a live tile preview, an icon field, a colour picker with suggested swatches, and **Reset** / **Cancel** / **Save**. Toasts, such as the notice when the system password store is unavailable, appear with a title, description, icon and close button.
 
 Settings are saved with connections and history in `framyne.json`; older files without newer settings keys load with defaults. See [BRANDING.md](BRANDING.md) for colour, typography and voice guidelines.
 
