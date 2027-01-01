@@ -28,12 +28,12 @@ Framyne is a desktop VNC client for connecting to remote screens over RFB. It ta
 
 - **Connect by URL** — enter a `vnc://host[:port]` address with inline validation. Port 5900 is used when none is given, and IPv6 literals such as `vnc://[fd7a::1]:5901` are supported.
 - **Saved connections** — optionally name and save an address. Saved rows have a menu to connect (or disconnect when already connected), rename, edit the icon and colour, or delete. Each connection keeps the same tile across saved rows, sessions and recent history, with an optional custom icon and colour.
-- **Multiple sessions** — keep several sessions open at once in the sidebar while working on another screen or on Home.
+- **Multiple sessions** — keep several sessions open at once, listed in the sidebar or shown as tabs in a top bar.
 - **Pop-out windows** — move a connected session into its own resizable window, toggle full screen with `F11`, and dock it back into the main window. Pop-outs keep running when the main window is closed.
 - **Hide local cursor** — optionally hide your computer's pointer over a connected remote screen so only the remote cursor is visible. The local pointer returns over Framyne's controls and when you leave the screen.
 - **Passwords** — connect to servers using None or VNC Authentication security. **Remember password** stores secrets in the operating system's secure store: macOS Keychain, Windows Credential Manager, or Linux Secret Service via `secret-tool` (from `libsecret-tools`).
 - **History** — recent connection attempts are grouped by day, searchable, and ready to reconnect. Up to 30 entries are kept.
-- **Appearance and layout** — dark and light color schemes, interface zoom from 90% to 125%, font smoothing for thinner grayscale text, reduced motion, sidebar side and startup state, compact rows (with optional avatars and recent details), and the session footer.
+- **Appearance and layout** — dark and light color schemes, interface zoom from 90% to 125%, font smoothing for thinner grayscale text, reduced motion, sidebar or top bar session tabs, sidebar side and startup state, compact rows (with optional avatars and recent details), and the session footer.
 - **Settings** — searchable panes for General, Appearance, Layout, Shortcuts and About. The About pane shows the app version and checks GitHub Releases for updates, with a link to download a newer release.
 - **Keyboard shortcuts** — open a new connection (`⌘N` / `Ctrl+N`), open Settings (`⌘,` / `Ctrl+,`), zoom in and out (`⌘+` / `⌘-`, or `Ctrl++` / `Ctrl+-`, with `⌘0` / `Ctrl+0` to reset), close the active session (`⌘W` / `Ctrl+W`), and leave Settings with `Esc`.
 - **Native interface** — built with Rune's `rune-kit` components and theme tokens. See [docs/DESIGN.md](docs/DESIGN.md).
@@ -77,8 +77,8 @@ The VNC integration tests start real TigerVNC servers in Docker. `scripts/render
 1. Enter an address such as `vnc://192.168.1.20:5900` and press Enter or click **Connect**.
 2. Optionally add a name and password, and enable **Save connection** to keep it in the sidebar.
 3. If the server requires a password, enter it on the **Password required** screen. Enable **Remember password** to save it in your system keychain.
-4. Open more sessions from **Home** or with `⌘N` / `Ctrl+N`. Switch, disconnect or close sessions in the sidebar. Use the pop-out button in a connected session's header to open it in its own window.
-5. Open **Settings** from the gear in the sidebar or with `⌘,` / `Ctrl+,`. Use the rail or search to find a setting. **Back to app** or `Esc` returns to the previous view.
+4. Open more sessions from **Home** or with `⌘N` / `Ctrl+N`. Switch, disconnect or close sessions in the sidebar or in the top bar tabs. Use the pop-out button in a connected session's header to open it in its own window.
+5. Open **Settings** from the gear in the sidebar or top bar, or with `⌘,` / `Ctrl+,`. Use the rail or search to find a setting. **Back to app** or `Esc` returns to the previous view.
 
 Settings, saved connections and history are stored in `framyne.json`:
 
@@ -92,7 +92,7 @@ Settings, saved connections and history are stored in `framyne.json`:
 
 - Supports RFB 3.3, 3.7 and 3.8 with security types None and VNC Authentication, and the Raw, CopyRect and DesktopSize encodings. Tight, ZRLE, VeNCrypt, RA2 and TLS are not implemented.
 - No clipboard UI, file transfer, audio, SSH tunnelling or colour-map pixel formats.
-- One main window with sidebar sessions; connected sessions can pop out, but there are no draggable tabs.
+- One main window with sessions in the sidebar or top bar tabs; connected sessions can pop out, but there are no draggable tabs.
 
 ## Documentation
 

@@ -77,6 +77,9 @@ pub struct Settings {
     pub sidebar_open: bool,
     /// `"left"` or `"right"`.
     pub sidebar_side: String,
+    /// How open sessions are shown: `"sidebar"` lists them beside the panel, `"topbar"`
+    /// replaces the sidebar with tabs across the top of the window.
+    pub tab_layout: String,
     /// Denser rows in the sidebar and the home list.
     pub compact_rows: bool,
     /// Show letter-tile avatars in compact sidebar and recent rows.
@@ -110,6 +113,7 @@ impl Default for Settings {
             font_smoothing: true,
             sidebar_open: true,
             sidebar_side: "left".to_string(),
+            tab_layout: "sidebar".to_string(),
             compact_rows: false,
             compact_show_avatars: true,
             compact_show_details: true,
@@ -573,6 +577,7 @@ mod tests {
         s.settings.font_smoothing = false;
         s.settings.sidebar_open = false;
         s.settings.sidebar_side = "right".into();
+        s.settings.tab_layout = "topbar".into();
         s.settings.compact_rows = true;
         s.settings.compact_show_avatars = false;
         s.settings.compact_show_details = false;
@@ -600,6 +605,7 @@ mod tests {
         assert!(parsed.settings.blur_recent_addresses);
         assert!(parsed.settings.sidebar_open);
         assert_eq!(parsed.settings.sidebar_side, "left");
+        assert_eq!(parsed.settings.tab_layout, "sidebar");
         assert_eq!(parsed.settings.color_scheme, "dark");
     }
 

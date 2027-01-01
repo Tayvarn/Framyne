@@ -160,6 +160,9 @@ fn scene_connected(a: &mut App) {
 fn scene_multi(a: &mut App) {
     demo_scene("multi", a);
 }
+fn scene_top_tabs(a: &mut App) {
+    demo_scene("top-tabs", a);
+}
 fn scene_settings(a: &mut App) {
     demo_scene("settings", a);
 }
@@ -213,6 +216,7 @@ fn main() {
             ("failed", scene_failed),
             ("connected", scene_connected),
             ("multi", scene_multi),
+            ("top-tabs", scene_top_tabs),
             ("settings", scene_settings),
             ("settings-appearance", scene_settings_appearance),
             ("settings-layout", scene_settings_layout),
