@@ -360,6 +360,11 @@ impl App {
         self.store.settings.color_scheme != "light"
     }
 
+    /// Whether open sessions are shown as tabs in a top bar instead of in the sidebar.
+    pub fn top_bar_tabs(&self) -> bool {
+        self.store.settings.tab_layout == "topbar"
+    }
+
     /// The native window appearance that matches the colour scheme setting.
     pub fn window_scheme(&self) -> ColorScheme {
         if self.is_dark() {
@@ -1952,6 +1957,37 @@ pub fn demo_scene(name: &str, a: &mut App) {
         }
         "multi" => {
             *a = demo_app();
+            a.push_demo_session(
+                "vnc://10.0.0.4:5901",
+                "Build box",
+                Status::Connected { at: 10.0 },
+                true,
+            );
+            a.push_demo_session(
+                "vnc://studio-mac.local:5900",
+                "Studio Mac",
+                Status::Connecting {
+                    stage: "Authenticating…".into(),
+                },
+                false,
+            );
+            a.push_demo_session(
+                "vnc://192.168.1.50:5900",
+                "Lab display",
+                Status::Failed {
+                    title: "Could not find the server".into(),
+                    message: "Could not find 192.168.1.50.".into(),
+                    hint: "Check the host name and that this computer is connected to the network."
+                        .into(),
+                },
+                false,
+            );
+            a.select_session(1);
+            a.now = 12.0;
+        }
+        "top-tabs" => {
+            *a = demo_app();
+            a.store.settings.tab_layout = "topbar".into();
             a.push_demo_session(
                 "vnc://10.0.0.4:5901",
                 "Build box",

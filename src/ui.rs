@@ -13,8 +13,8 @@ use crate::update;
 use framyne_theme::icons as theme_icons;
 use rune::tok::motion;
 use rune::{
-    Anim, Color, Cursor, Cx, El, Icon, Key, Phase, PointerButton, ScrollSpec, Shadow, Spring,
-    TextStyle, Transition, Tx, col, el, icon, row, rule, text,
+    Align, Anim, Color, Cursor, Cx, El, Icon, Key, Orientation, Phase, PointerButton, ScrollSpec,
+    Shadow, Spring, TextStyle, Transition, Tx, col, el, icon, row, rule, text,
 };
 use rune_kit::{
     Button, ButtonVariant, ColorPicker, ControlSize, Dialog, Field, Hsv, IconButton,
@@ -238,6 +238,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         overlays.push(region.build(k));
     }
 
+    let top_tabs = s.top_bar_tabs();
     let side_right = s.store.settings.sidebar_side == "right";
     // macOS draws its traffic lights over the top-left of the content (and some Linux
     // compositors draw caption buttons over a corner); clear only the corner beneath them so
@@ -256,16 +257,19 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         && (chrome.leading > 0.0 || (cx.titlebar_inset() > 0.0 && chrome.trailing == 0.0));
     let controls_right = controls_clear > 0.0 && chrome.trailing > 0.0;
     let sidebar_on_left = !side_right;
-    let sidebar_clear =
-        if (sidebar_on_left && controls_left) || (!sidebar_on_left && controls_right) {
-            controls_clear
-        } else {
-            0.0
-        };
+    let sidebar_clear = if top_tabs {
+        0.0
+    } else if (sidebar_on_left && controls_left) || (!sidebar_on_left && controls_right) {
+        controls_clear
+    } else {
+        0.0
+    };
     // An open sidebar on the same side keeps the main panel away from that corner.
-    let shielded_left = sidebar_on_left && s.sidebar_open;
-    let shielded_right = !sidebar_on_left && s.sidebar_open;
-    let panel_clear = if (controls_left && !shielded_left) || (controls_right && !shielded_right) {
+    let shielded_left = !top_tabs && sidebar_on_left && s.sidebar_open;
+    let shielded_right = !top_tabs && !sidebar_on_left && s.sidebar_open;
+    let panel_clear = if !top_tabs
+        && ((controls_left && !shielded_left) || (controls_right && !shielded_right))
+    {
         controls_clear
     } else {
         0.0
@@ -288,38 +292,59 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         HeaderChrome::Below
     };
 
-    let mut base = row().key("window").w_full().h_full().fill(c.bg_deep);
-    let panel = main_panel(s, k, &mut overlays, panel_clear);
-    let side = sidebar(s, k, &mut overlays, sidebar_clear, header_chrome);
+    let panel = main_panel(s, k, &mut overlays, panel_clear, top_tabs);
     rename_dialog(s, k, &mut overlays);
     edit_logo_dialog(s, k, &mut overlays);
-    if side_right {
-        base = base.child(panel).child(side);
-    } else {
-        base = base.child(side).child(panel);
-    }
-    if !s.sidebar_open {
-        let floating_top = if sidebar_clear > 0.0 {
-            sidebar_clear
+    let base = if top_tabs {
+        let bar_left = if controls_left {
+            leading_controls + CONTROLS_BRAND_GAP
         } else {
-            16.0
+            0.0
         };
-        let wrap = el().key("open-sidebar-wrap").pin(
-            if side_right { None } else { Some(10.0) },
-            Some(floating_top),
-            if side_right { Some(10.0) } else { None },
-            None,
-        );
-        base = base.child(wrap.child(icon_button(
-            k,
-            "open-sidebar",
-            &theme_icons::SIDEBAR,
-            "Show sidebar",
-            IconButtonVariant::GhostMuted,
-            ControlSize::Small,
-            |s| s.set_sidebar_open(true),
-        )));
-    }
+        let bar_right = if controls_right {
+            (chrome.trailing / zoom).max(0.0) + CONTROLS_BRAND_GAP
+        } else {
+            0.0
+        };
+        col()
+            .key("window")
+            .w_full()
+            .h_full()
+            .fill(c.bg_deep)
+            .child(top_bar(s, k, &mut overlays, bar_left, bar_right))
+            .child(panel)
+    } else {
+        let mut base = row().key("window").w_full().h_full().fill(c.bg_deep);
+        let side = sidebar(s, k, &mut overlays, sidebar_clear, header_chrome);
+        if side_right {
+            base = base.child(panel).child(side);
+        } else {
+            base = base.child(side).child(panel);
+        }
+        if !s.sidebar_open {
+            let floating_top = if sidebar_clear > 0.0 {
+                sidebar_clear
+            } else {
+                16.0
+            };
+            let wrap = el().key("open-sidebar-wrap").pin(
+                if side_right { None } else { Some(10.0) },
+                Some(floating_top),
+                if side_right { Some(10.0) } else { None },
+                None,
+            );
+            base = base.child(wrap.child(icon_button(
+                k,
+                "open-sidebar",
+                &theme_icons::SIDEBAR,
+                "Show sidebar",
+                IconButtonVariant::GhostMuted,
+                ControlSize::Small,
+                |s| s.set_sidebar_open(true),
+            )));
+        }
+        base
+    };
     let mut shell = col().key("shell").w_full().h_full().fill(c.bg_deep);
     if chrome.top > 0.0 {
         shell = shell.pt(chrome.top);
@@ -396,6 +421,198 @@ fn shortcut_action(s: &mut App, ev: &rune::KeyEvent) -> bool {
         }
         _ => false,
     }
+}
+
+// ---- Top bar tabs ----
+
+/// Height of the top bar that carries the brand, navigation and open session tabs.
+const TOP_BAR_H: f32 = 48.0;
+
+fn top_nav_item<F>(
+    k: &Kit,
+    key: &str,
+    glyph: &'static Icon,
+    label: &str,
+    pressed: bool,
+    on: F,
+) -> El
+where
+    F: Fn(&mut App) + 'static,
+{
+    let c = &k.c;
+    let ink = if pressed { c.text_base } else { c.icon_muted };
+    row()
+        .key(key)
+        .role("button")
+        .label(label.to_string())
+        .h(32.0)
+        .px(10.0)
+        .gap(6.0)
+        .center_y()
+        .radius(6.0)
+        .fill(if pressed {
+            c.pressed
+        } else {
+            Color::TRANSPARENT
+        })
+        .hover(if pressed { Color::TRANSPARENT } else { c.hover })
+        .press(if pressed {
+            Color::TRANSPARENT
+        } else {
+            c.pressed
+        })
+        .hover_motion(motion::INSTANT, motion::INSTANT)
+        .focusable(true)
+        .focus_ring(2.0, 1.0, c.border_focus)
+        .on_press(on)
+        .child(icon(glyph, 16.0).color(ink))
+        .child(
+            text(label.to_string())
+                .font(TextStyle::new(13.0, 440.0).lh(16.0))
+                .color(if pressed { c.text_base } else { c.text_muted }),
+        )
+}
+
+fn top_session_tab(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
+    let c = &k.c;
+    let id = sess.id;
+    let logo = s.store.logo_for(&sess.title, &sess.url);
+    let compact = s.store.settings.compact_rows;
+    let tab_h = if compact { 28.0 } else { 32.0 };
+    let avatar_size = if compact { 14.0 } else { 16.0 };
+    let mut open_area = row()
+        .key(format!("top-tab-open-{id}"))
+        .role("tab")
+        .label(format!("Show {}", sess.title))
+        .h_full()
+        .pl(if compact { 6.0 } else { 8.0 })
+        .pr(4.0)
+        .gap(if compact { 5.0 } else { 6.0 })
+        .center_y()
+        .radius(6.0)
+        .fill(if selected {
+            c.pressed
+        } else {
+            Color::TRANSPARENT
+        })
+        .hover(if selected {
+            Color::TRANSPARENT
+        } else {
+            c.hover
+        })
+        .press(c.pressed)
+        .hover_motion(motion::INSTANT, motion::INSTANT)
+        .focusable(true)
+        .focus_ring(2.0, 1.0, c.border_focus)
+        .on_press(move |s: &mut App| s.select_session(id));
+    open_area = open_area.child(
+        letter_tile(&logo.label, Color::srgb(logo.color), avatar_size)
+            .key(format!("top-tab-avatar-{id}")),
+    );
+    open_area = open_area.child(
+        text(sess.title.clone())
+            .font(if compact {
+                TextStyle::new(12.5, 440.0).lh(16.0)
+            } else {
+                TextStyle::new(13.0, 440.0).lh(18.0)
+            })
+            .color(if selected { c.text_base } else { c.text_muted })
+            .max_w(150.0)
+            .truncate(),
+    );
+    if sess.popped {
+        open_area = open_area.child(
+            icon(&theme_icons::OUTLINE_SQUARE_ARROW, 12.0)
+                .color(c.icon_muted)
+                .a11y_hidden(),
+        );
+    }
+    open_area = open_area.child(status_mark(&sess.status, k));
+    let close = icon_button(
+        k,
+        &format!("top-tab-close-{id}"),
+        &theme_icons::CLOSE,
+        &format!("Close {}", sess.title),
+        IconButtonVariant::GhostMuted,
+        ControlSize::Mini,
+        move |s| s.close_session(id),
+    );
+    row()
+        .key(format!("top-tab-{id}"))
+        .h(tab_h)
+        .gap(2.0)
+        .center_y()
+        .child(open_area)
+        .child(close)
+}
+
+fn top_bar(s: &App, k: &Kit, _overlays: &mut Vec<El>, left_inset: f32, right_inset: f32) -> El {
+    let c = &k.c;
+    let brand = row()
+        .key("brand")
+        .gap(6.0)
+        .center_y()
+        .pl(4.0)
+        .child(mark(22.0, brand_ink(s.is_dark())))
+        .child(
+            text("Framyne")
+                .font(TextStyle::new(18.0, 500.0).lh(22.0).tracking(-0.45))
+                .color(c.text_base),
+        );
+    let mut tabs = row()
+        .key("top-bar-tabs")
+        .role("tablist")
+        .label("Open sessions")
+        .orientation(Orientation::Horizontal)
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .gap(4.0)
+        .center_y()
+        .scroll_x();
+    if s.sessions.is_empty() {
+        tabs = tabs.child(
+            text("No open sessions")
+                .font(k.ty.ui)
+                .color(c.text_faint)
+                .pl(6.0),
+        );
+    } else {
+        for sess in &s.sessions {
+            tabs = tabs.child(top_session_tab(s, k, sess, Some(sess.id) == s.active));
+        }
+    }
+    let home_active = s.active.is_none() && !s.settings_open;
+    row()
+        .key("top-bar")
+        .role("navigation")
+        .label("Main")
+        .w_full()
+        .h(TOP_BAR_H)
+        .pl(left_inset + 12.0)
+        .pr(right_inset + 12.0)
+        .gap(8.0)
+        .center_y()
+        .fill(c.bg_deep)
+        .child(brand)
+        .child(top_nav_item(
+            k,
+            "home",
+            &HOME_ICON,
+            "Home",
+            home_active,
+            |s| s.go_home(),
+        ))
+        .child(tabs)
+        .child(top_nav_item(
+            k,
+            "settings",
+            &theme_icons::SETTINGS_GEAR,
+            "Settings",
+            s.settings_open,
+            |s| s.open_settings(SettingsPage::General),
+        ))
 }
 
 // ---- Sidebar ----
@@ -1029,7 +1246,7 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32, chrome: Hea
 
 // ---- Main panel ----
 
-fn main_panel(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
+fn main_panel(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32, top_tabs: bool) -> El {
     let c = &k.c;
     let mut panel = col()
         .key("panel")
@@ -1047,8 +1264,22 @@ fn main_panel(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
     } else if let Some(sess) = s.active_session() {
         session_view(s, k, sess)
     } else {
-        home_view(s, k)
+        home_view(s, k, overlays)
     };
+    if top_tabs {
+        return el()
+            .key("panel-wrap")
+            .w_full()
+            .grow(1.0)
+            .shrink()
+            .min_h(0.0)
+            .pt(8.0)
+            .pb(8.0)
+            .pl(8.0)
+            .pr(8.0)
+            .motion(SIDEBAR_SPRING)
+            .child(panel.child(body.key("panel-body")));
+    }
     let side_right = s.store.settings.sidebar_side == "right";
     // A closed sidebar leaves room on its side for the floating "show sidebar" control.
     let (left, right) = match (side_right, s.sidebar_open) {
@@ -1089,7 +1320,7 @@ fn group_of(now: u64, at: u64) -> usize {
     }
 }
 
-fn home_view(s: &App, k: &Kit) -> El {
+fn home_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
     let c = &k.c;
     let mut content = col().w_full().max_w(760.0).px(24.0).pt(24.0).pb(48.0);
 
@@ -1226,6 +1457,52 @@ fn home_view(s: &App, k: &Kit) -> El {
                 .color(c.text_faint),
         );
     content = content.child(hero);
+
+    // With top bar tabs there is no sidebar, so saved connections live on Home.
+    if s.top_bar_tabs() {
+        let compact = s.store.settings.compact_rows;
+        let mut saved = col()
+            .key("home-saved")
+            .w_full()
+            .pt(if compact { 16.0 } else { 24.0 })
+            .gap(if compact { 1.0 } else { 2.0 })
+            .child(
+                row()
+                    .key("home-saved-head")
+                    .w_full()
+                    .h(if compact { 24.0 } else { 30.0 })
+                    .px(8.0)
+                    .gap(8.0)
+                    .center_y()
+                    .child(
+                        text("Saved connections")
+                            .font(if compact {
+                                TextStyle::new(12.5, 600.0).lh(16.0)
+                            } else {
+                                TextStyle::new(13.0, 600.0).lh(18.0)
+                            })
+                            .color(c.text_base),
+                    )
+                    .child(el().grow(1.0))
+                    .child(
+                        text(format!("{}", s.store.connections.len()))
+                            .font(if compact {
+                                k.ty.small.lh(14.0)
+                            } else {
+                                k.ty.small.lh(16.0)
+                            })
+                            .color(c.text_faint),
+                    ),
+            );
+        if s.store.connections.is_empty() {
+            saved = saved.child(sidebar_empty(k, "No saved connections", compact));
+        } else {
+            for (i, conn) in s.store.connections.iter().enumerate() {
+                saved = saved.child(saved_sidebar_row(s, k, i, &conn.name, &conn.url, overlays));
+            }
+        }
+        content = content.child(saved);
+    }
 
     // Recent connections, grouped by age and filtered by the compact search field in its
     // header, so the filter sits with the list it filters.
@@ -2300,6 +2577,11 @@ const SETTINGS_INDEX: &[SettingEntry] = &[
         page: SettingsPage::Appearance,
     },
     SettingEntry {
+        title: "Navigation",
+        description: "Show open sessions as a list in the sidebar or as tabs across the top bar.",
+        page: SettingsPage::Layout,
+    },
+    SettingEntry {
         title: "Sidebar side",
         description: "Place the sidebar on the left or right of the window.",
         page: SettingsPage::Layout,
@@ -2898,6 +3180,195 @@ fn settings_appearance(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
     )
 }
 
+/// Miniature layout sketches for the navigation radio cards.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NavSketch {
+    Sidebar,
+    TopBar,
+}
+
+const NAV_CARD_W: f32 = 128.0;
+const NAV_CARD_PREVIEW_H: f32 = 48.0;
+
+fn nav_card_check(k: &Kit) -> El {
+    let c = &k.c;
+    el().key("check")
+        .pin(None, Some(5.0), Some(5.0), None)
+        .size(16.0, 16.0)
+        .radius(8.0)
+        .center()
+        .fill(c.bg_accent)
+        .box_shadow(Shadow {
+            spread: 2.0,
+            color: c.bg_base,
+            ..Shadow::default()
+        })
+        .a11y_hidden()
+        .child(icon(&theme_icons::CHECK_SMALL, 16.0).color(c.text_contrast))
+}
+
+fn nav_card_preview(k: &Kit, sketch: NavSketch, checked: bool) -> El {
+    let c = &k.c;
+    let accent = |f: f32| c.bg_accent.alpha(f);
+    let active = |e: El, fill: Color| {
+        if checked {
+            e.fill(accent(0.4))
+        } else {
+            e.fill(fill).border(1.0, c.border_base)
+        }
+    };
+    let frame = |inner: El| {
+        inner
+            .key("sketch")
+            .w_full()
+            .h(NAV_CARD_PREVIEW_H)
+            .radius(5.0)
+            .clip_soft(5.0)
+            .fill(c.layer_01)
+            .border(1.0, c.border_muted)
+    };
+    match sketch {
+        NavSketch::TopBar => {
+            let tab = |on: bool| {
+                let t = el().w(24.0).h(8.0).radius(2.5);
+                if on {
+                    active(t, c.text_faint)
+                } else {
+                    t.fill(c.layer_03)
+                }
+            };
+            let tabs = row()
+                .key("sketch-tabs")
+                .w_full()
+                .h(18.0)
+                .gap(3.0)
+                .px(5.0)
+                .center_y()
+                .fill(c.layer_02)
+                .border_sides([0.0, 0.0, 0.5, 0.0], c.border_muted);
+            let tabs = (0..3).fold(tabs, |r, i| r.child(tab(i == 0)));
+            frame(col().child(tabs).child(el().grow(1.0)))
+        }
+        NavSketch::Sidebar => {
+            let list = col()
+                .key("sketch-list")
+                .w(38.0)
+                .h_full()
+                .px(4.0)
+                .py(5.0)
+                .gap(3.0)
+                .fill(c.layer_02)
+                .border_sides([0.0, 0.5, 0.0, 0.0], c.border_muted);
+            let tab_row = |on: bool| {
+                let r = row().h(7.0).w_full().center_y();
+                if on {
+                    return r.child(active(el().w_full().h(5.0).radius(2.0), c.layer_04));
+                }
+                r.px(2.0)
+                    .gap(3.0)
+                    .child(el().size(4.0, 4.0).radius(1.0).fill(c.layer_04))
+                    .child(el().h(2.0).grow(1.0).radius(1.0).fill(c.layer_04))
+            };
+            let list = (0..4).fold(list, |l, i| l.child(tab_row(i == 1)));
+            frame(row().child(list).child(el().grow(1.0)))
+        }
+    }
+}
+
+fn nav_mode_card<F>(k: &Kit, key: &str, label: &str, sketch: NavSketch, checked: bool, on: F) -> El
+where
+    F: Fn(&mut App) + 'static,
+{
+    let c = &k.c;
+    let name = text(label.to_string())
+        .font(TextStyle::new(12.0, 500.0).lh(16.0))
+        .color(if checked { c.text_base } else { c.text_muted })
+        .w_full()
+        .shrink()
+        .min_w(0.0)
+        .align(Align::Center)
+        .max_lines(2);
+    let body = col()
+        .w_full()
+        .shrink()
+        .min_w(0.0)
+        .radius(8.0)
+        .clip_soft(8.0)
+        .child(
+            col()
+                .key("sketch-box")
+                .w_full()
+                .px(10.0)
+                .pt(10.0)
+                .a11y_hidden()
+                .child(nav_card_preview(k, sketch, checked)),
+        )
+        .child(
+            row()
+                .key("name")
+                .w_full()
+                .px(8.0)
+                .pt(4.0)
+                .pb(8.0)
+                .center()
+                .child(name),
+        );
+    let mut card = el()
+        .key(key)
+        .role("radio")
+        .label(label.to_string())
+        .focusable(true)
+        .focus_selected(checked)
+        .focus_ring(2.0, 1.0, c.border_focus)
+        .w(NAV_CARD_W)
+        .shrink()
+        .min_w(0.0)
+        .radius(8.0)
+        .fill(c.bg_base)
+        .cursor(Cursor::Pointer)
+        .on_press(on)
+        .child(body);
+    if checked {
+        card = card.border(2.0, c.border_strong).child(nav_card_check(k));
+    } else {
+        card = card.border(1.0, c.border_muted).hover(c.hover);
+    }
+    card
+}
+
+fn nav_mode_row(k: &Kit, current_topbar: bool) -> El {
+    let sidebar = nav_mode_card(
+        k,
+        "settings-tab-layout-sidebar",
+        "Sidebar",
+        NavSketch::Sidebar,
+        !current_topbar,
+        |s| s.update_settings(|st| st.tab_layout = "sidebar".into()),
+    );
+    let topbar = nav_mode_card(
+        k,
+        "settings-tab-layout-topbar",
+        "Top bar",
+        NavSketch::TopBar,
+        current_topbar,
+        |s| s.update_settings(|st| st.tab_layout = "topbar".into()),
+    );
+    setting_row(
+        k,
+        "tab-layout",
+        "Navigation",
+        "Show open sessions as a list in the sidebar or as tabs across the top bar.",
+        row()
+            .key("settings-tab-layout")
+            .role("radiogroup")
+            .label("Navigation")
+            .gap(10.0)
+            .center_y()
+            .child(sidebar)
+            .child(topbar),
+    )
+}
+
 fn settings_layout(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
     let st = &s.store.settings;
     let side_cur = if st.sidebar_side == "right" {
@@ -2922,6 +3393,7 @@ fn settings_layout(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
         k,
         "settings-list",
         vec![
+            nav_mode_row(k, s.top_bar_tabs()),
             setting_row(
                 k,
                 "sidebar-side",
@@ -4137,6 +4609,113 @@ mod tests {
         assert!(
             (hovered.2 - hover.b).abs() < 1e-5,
             "hover blue: {hovered:?}"
+        );
+    }
+
+    #[test]
+    fn tab_layout_setting_switches_between_sidebar_and_top_bar_tabs() {
+        let mut a = demo();
+        let studio = a.push_demo_session(
+            "vnc://studio-mac.local:5900",
+            "Studio Mac",
+            Status::Connected { at: 5.0 },
+            false,
+        );
+        let build = a.push_demo_session(
+            "vnc://10.0.0.4:5901",
+            "Build box",
+            Status::Connecting {
+                stage: "Starting…".into(),
+            },
+            false,
+        );
+        let lab = a.push_demo_session(
+            "vnc://192.168.1.50:5900",
+            "Lab display",
+            Status::Failed {
+                title: "Connection refused".into(),
+                message: "refused".into(),
+                hint: "check".into(),
+            },
+            false,
+        );
+        a.select_session(studio);
+        a.open_settings(SettingsPage::Layout);
+        let mut rt = runtime(a);
+        assert_eq!(rt.state.store.settings.tab_layout, "sidebar");
+        assert!(rt.find("sidebar").is_some());
+        assert!(rt.find("top-bar").is_none());
+        assert!(rt.find("setting-tab-layout").is_some());
+        assert!(rt.find("settings-tab-layout-sidebar").is_some());
+        assert!(rt.find("settings-tab-layout-topbar").is_some());
+
+        // Choosing Top bar removes the sidebar and puts session tabs across the top.
+        click_key(&mut rt, "settings-tab-layout-topbar");
+        assert_eq!(rt.state.store.settings.tab_layout, "topbar");
+        assert!(rt.state.top_bar_tabs());
+        assert!(rt.find("top-bar").is_some());
+        assert!(rt.find("top-bar-tabs").is_some());
+        assert!(rt.find("sidebar").is_none());
+        assert!(rt.find("open-sidebar").is_none());
+        assert!(rt.find(&format!("top-tab-{studio}")).is_some());
+        assert!(rt.find(&format!("top-tab-{build}")).is_some());
+        assert!(rt.find(&format!("top-tab-{lab}")).is_some());
+
+        // Tabs switch sessions and close them.
+        click_key(&mut rt, &format!("top-tab-open-{build}"));
+        assert_eq!(rt.state.active, Some(build));
+        assert!(!rt.state.settings_open);
+        click_key(&mut rt, &format!("top-tab-close-{lab}"));
+        assert!(rt.state.session(lab).is_none());
+        assert!(rt.find(&format!("top-tab-{lab}")).is_none());
+
+        // Home keeps saved connections available now that the sidebar is hidden.
+        click_key(&mut rt, "home");
+        assert_eq!(rt.state.active, None);
+        assert!(rt.find("home-saved").is_some());
+        assert!(rt.find("saved-0").is_some());
+        assert!(rt.find("saved-menu-0-trigger").is_some());
+
+        // The top bar Settings button opens Settings and switching back restores the sidebar.
+        click_key(&mut rt, "settings");
+        assert!(rt.state.settings_open);
+        assert_eq!(rt.state.settings_page, SettingsPage::General);
+        rt.update(|s, _| s.open_settings(SettingsPage::Layout));
+        rt.frame(1.0 / 60.0);
+        click_key(&mut rt, "settings-tab-layout-sidebar");
+        assert_eq!(rt.state.store.settings.tab_layout, "sidebar");
+        assert!(rt.find("sidebar").is_some());
+        assert!(rt.find("top-bar").is_none());
+    }
+
+    #[test]
+    fn top_bar_clears_window_controls_without_moving_the_panel() {
+        let mut a = demo();
+        a.store.settings.tab_layout = "topbar".into();
+        let mut rt = runtime(a);
+        let brand_before = element_rect(&rt, "brand");
+        let panel_before = element_rect(&rt, "panel");
+        rt.set_chrome_insets(rune::ChromeInsets::new(67.0, 0.0, 0.0));
+        for _ in 0..60 {
+            rt.frame(1.0 / 60.0);
+        }
+        let brand_after = element_rect(&rt, "brand");
+        let panel_after = element_rect(&rt, "panel");
+        assert!(
+            brand_after[0] >= 67.0,
+            "top bar brand clears leading controls: {brand_after:?}"
+        );
+        assert!(
+            (brand_after[1] - brand_before[1]).abs() < 0.5,
+            "brand stays on the top bar row: {} -> {}",
+            brand_before[1],
+            brand_after[1]
+        );
+        assert!(
+            (panel_after[1] - panel_before[1]).abs() < 0.5,
+            "panel stays below the top bar: {} -> {}",
+            panel_before[1],
+            panel_after[1]
         );
     }
 
