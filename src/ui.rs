@@ -1385,7 +1385,15 @@ fn connected_stage(s: &App, k: &Kit, sess: &Session) -> El {
         16.0 / 9.0
     };
     let screen = if let Some(px) = sess.pixels.as_ref() {
-        remote_screen(k, id, ratio, px, "screen", true)
+        remote_screen(
+            k,
+            id,
+            ratio,
+            px,
+            "screen",
+            true,
+            s.store.settings.hide_local_cursor,
+        )
     } else {
         el().key("screen")
             .aspect_fit(ratio)
@@ -1456,7 +1464,17 @@ fn connected_stage(s: &App, k: &Kit, sess: &Session) -> El {
 
 /// The remote framebuffer surface with pointer, wheel and keyboard forwarding. `framed` is the
 /// main panel's rounded, hairline-bordered presentation; a pop-out window shows it edge to edge.
-fn remote_screen(k: &Kit, id: u64, ratio: f32, px: &rune::Pixels, key: &str, framed: bool) -> El {
+/// With `hide_local_cursor` the OS pointer is hidden only while it is over the remote screen, so
+/// the server-drawn framebuffer cursor is the one the user sees.
+fn remote_screen(
+    k: &Kit,
+    id: u64,
+    ratio: f32,
+    px: &rune::Pixels,
+    key: &str,
+    framed: bool,
+    hide_local_cursor: bool,
+) -> El {
     let c = &k.c;
     let screen = el()
         .key(key.to_string())
@@ -1524,6 +1542,11 @@ fn remote_screen(k: &Kit, id: u64, ratio: f32, px: &rune::Pixels, key: &str, fra
             tx.live_only();
             true
         });
+    let screen = if hide_local_cursor {
+        screen.cursor(Cursor::Hidden)
+    } else {
+        screen
+    };
     if framed {
         screen
             .radius(10.0)
@@ -1905,8 +1928,16 @@ pub fn popout_view(s: &App, cx: &mut Cx<App>) -> El {
         .on_key_preview(popout_shortcuts);
     let stage = match sess.pixels.as_ref() {
         Some(px) => el().key("popout-stage").w_full().h_full().center().child(
-            remote_screen(k, id, ratio, px, "popout-screen", false)
-                .on_mount(|_: &mut App, tx: &mut Tx| tx.focus("popout-screen", false)),
+            remote_screen(
+                k,
+                id,
+                ratio,
+                px,
+                "popout-screen",
+                false,
+                s.store.settings.hide_local_cursor,
+            )
+            .on_mount(|_: &mut App, tx: &mut Tx| tx.focus("popout-screen", false)),
         ),
         None => el()
             .key("popout-stage")
@@ -2022,6 +2053,11 @@ const SETTINGS_INDEX: &[SettingEntry] = &[
     SettingEntry {
         title: "Reconnect automatically",
         description: "Try once more when an established session drops unexpectedly.",
+        page: SettingsPage::General,
+    },
+    SettingEntry {
+        title: "Hide local cursor",
+        description: "Hide your pointer over a connected remote screen so only the remote cursor is visible.",
         page: SettingsPage::General,
     },
     SettingEntry {
@@ -2456,6 +2492,15 @@ fn settings_general(s: &App, k: &Kit) -> El {
                 "Try once more when an established session drops unexpectedly.",
                 setting_switch(k, "settings-auto-reconnect", st.auto_reconnect, |s| {
                     s.update_settings(|st| st.auto_reconnect = !st.auto_reconnect);
+                }),
+            ),
+            setting_row(
+                k,
+                "hide-local-cursor",
+                "Hide local cursor",
+                "Hide your pointer over a connected remote screen so only the remote cursor is visible.",
+                setting_switch(k, "settings-hide-local-cursor", st.hide_local_cursor, |s| {
+                    s.update_settings(|st| st.hide_local_cursor = !st.hide_local_cursor);
                 }),
             ),
             setting_row(k, "history", "Connection history", &history_desc, clear),
@@ -3168,6 +3213,61 @@ mod tests {
             cursor_at(&mut rt, "settings-remember-default"),
             Cursor::Pointer
         );
+    }
+
+    #[test]
+    fn hide_local_cursor_setting_toggles_and_hides_the_pointer_over_connected_screens() {
+        // The General switch updates the preference.
+        let mut a = demo();
+        a.open_settings(SettingsPage::General);
+        let mut rt = runtime(a);
+        assert!(!rt.state.store.settings.hide_local_cursor);
+        click_key(&mut rt, "settings-hide-local-cursor");
+        assert!(rt.state.store.settings.hide_local_cursor);
+        click_key(&mut rt, "settings-hide-local-cursor");
+        assert!(!rt.state.store.settings.hide_local_cursor);
+
+        // Off by default: the remote screen keeps the normal arrow cursor.
+        let mut rt = shared_runtime(connected_demo());
+        rt.frame(0.0);
+        let (x, y) = rt.find("screen").expect("remote screen");
+        rt.pointer_move(x, y);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.cursor(), Cursor::Default);
+
+        // On: the pointer is hidden over the remote screen, but returns over the session chrome.
+        rt.update(|s, _| s.update_settings(|st| st.hide_local_cursor = true));
+        rt.pointer_move(x + 8.0, y + 8.0);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.cursor(), Cursor::Hidden);
+        let (hx, hy) = rt.find("disconnect").expect("session header control");
+        rt.pointer_move(hx, hy);
+        rt.frame(1.0 / 60.0);
+        assert_eq!(rt.cursor(), Cursor::Pointer);
+
+        // The pop-out window follows the same setting over its remote surface.
+        rt.pointer_move(x, y);
+        rt.frame(1.0 / 60.0);
+        click_key(&mut rt, "popout-toggle");
+        let popout = rt.with_window("session-1", |w| {
+            w.frame(1.0 / 60.0);
+            let (px, py) = w.find("popout-screen").expect("popout remote screen");
+            w.pointer_move(px, py);
+            w.frame(1.0 / 60.0);
+            w.cursor()
+        });
+        assert_eq!(popout, Some(Cursor::Hidden));
+
+        // Turning the setting off restores the local pointer immediately.
+        rt.update(|s, _| s.update_settings(|st| st.hide_local_cursor = false));
+        let popout = rt.with_window("session-1", |w| {
+            w.frame(1.0 / 60.0);
+            let (px, py) = w.find("popout-screen").expect("popout remote screen");
+            w.pointer_move(px + 8.0, py + 8.0);
+            w.frame(1.0 / 60.0);
+            w.cursor()
+        });
+        assert_eq!(popout, Some(Cursor::Default));
     }
 
     #[test]

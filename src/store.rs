@@ -54,6 +54,8 @@ pub struct Settings {
     pub reduce_motion: String,
     /// Retry once when an established session drops unexpectedly.
     pub auto_reconnect: bool,
+    /// Hide this computer's pointer over a connected remote screen so only the remote cursor shows.
+    pub hide_local_cursor: bool,
 }
 
 /// Zoom levels offered on the Appearance page.
@@ -74,6 +76,7 @@ impl Default for Settings {
             save_default: false,
             reduce_motion: "system".to_string(),
             auto_reconnect: false,
+            hide_local_cursor: false,
         }
     }
 }
@@ -388,6 +391,7 @@ mod tests {
         s.settings.save_default = true;
         s.settings.reduce_motion = "on".into();
         s.settings.auto_reconnect = true;
+        s.settings.hide_local_cursor = true;
         let back = Store::decode_or_new(&s.encode());
         assert_eq!(back.settings, s.settings);
         // An older file with only the removed theme setting gets defaults for everything new.
