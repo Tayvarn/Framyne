@@ -479,6 +479,11 @@ fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
         .gap(if compact { 6.0 } else { 8.0 })
         .center_y()
         .radius(6.0)
+        .fill(if selected {
+            c.pressed
+        } else {
+            Color::TRANSPARENT
+        })
         .hover(if selected {
             Color::TRANSPARENT
         } else {
@@ -537,12 +542,6 @@ fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
         .h(row_h)
         .gap(4.0)
         .center_y()
-        .radius(6.0)
-        .fill(if selected {
-            c.pressed
-        } else {
-            Color::TRANSPARENT
-        })
         .child(open_area)
         .child(close)
 }
@@ -3951,6 +3950,71 @@ mod tests {
     }
 
     #[test]
+    fn sidebar_session_highlight_stops_before_the_close_button() {
+        let mut a = demo();
+        let first = a.push_demo_session(
+            "vnc://studio-mac.local:5900",
+            "Studio Mac",
+            Status::Connected { at: 5.0 },
+            false,
+        );
+        let second = a.push_demo_session(
+            "vnc://10.0.0.4:5901",
+            "Build box",
+            Status::Connecting {
+                stage: "Connecting".into(),
+            },
+            false,
+        );
+        let mut rt = runtime(a);
+        let kit = kit_for(&rt.state);
+
+        // The selected session fills only its open area, like the saved row's hover state.
+        let open = element_effective_fill(&rt, &format!("session-open-{second}"))
+            .expect("selected session surface");
+        let pressed = kit.c.pressed;
+        assert_eq!(
+            element_effective_fill(&rt, &format!("session-chip-{second}")),
+            None,
+            "session wrapper stays clear"
+        );
+        assert!((open.0 - pressed.r).abs() < 1e-5, "selected red: {open:?}");
+        assert!(
+            (open.1 - pressed.g).abs() < 1e-5,
+            "selected green: {open:?}"
+        );
+        assert!((open.2 - pressed.b).abs() < 1e-5, "selected blue: {open:?}");
+        assert!(
+            rt.find(&format!("session-close-{second}")).is_some(),
+            "close button stays outside the highlight"
+        );
+
+        // Hovering an unselected session likewise leaves its wrapper transparent.
+        let (x, y) = rt
+            .find(&format!("session-open-{first}"))
+            .expect("first session");
+        rt.pointer_move(x, y);
+        rt.frame(1.0 / 60.0);
+        let hovered = element_effective_fill(&rt, &format!("session-open-{first}"))
+            .expect("hovered session surface");
+        let hover = kit.c.hover;
+        assert_eq!(
+            element_effective_fill(&rt, &format!("session-chip-{first}")),
+            None,
+            "session wrapper stays clear on hover"
+        );
+        assert!((hovered.0 - hover.r).abs() < 1e-5, "hover red: {hovered:?}");
+        assert!(
+            (hovered.1 - hover.g).abs() < 1e-5,
+            "hover green: {hovered:?}"
+        );
+        assert!(
+            (hovered.2 - hover.b).abs() < 1e-5,
+            "hover blue: {hovered:?}"
+        );
+    }
+
+    #[test]
     fn compact_rows_tighten_lists_and_control_their_details() {
         // The two companion switches are only active once Compact rows is on.
         let mut a = demo();
@@ -4506,6 +4570,15 @@ mod tests {
             .find(|e| e.key.as_deref() == Some(key))
             .unwrap_or_else(|| panic!("missing element {key:?}"));
         (e.fill.r, e.fill.g, e.fill.b)
+    }
+
+    fn element_effective_fill(rt: &Runtime<App>, key: &str) -> Option<(f32, f32, f32)> {
+        let e = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing element {key:?}"));
+        e.effective_fill.map(|c| (c.r, c.g, c.b))
     }
 
     fn element_rect(rt: &Runtime<App>, key: &str) -> [f32; 4] {
