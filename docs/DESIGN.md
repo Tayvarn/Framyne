@@ -15,7 +15,7 @@ The design follows a few principles:
 
 **Home.** The connect form has the title "Connect to a screen", a URL field with inline validation, a **Connect** button, optional name and password fields, **Remember password** and **Save connection** switches, and a keychain note. **Remember password** stays disabled until a password is entered. Below it, **Recent connections** groups history into Today, Yesterday and Older; a search field beside the heading filters the list, and **Clear** empties it. With no history, a short empty-state note replaces the list.
 
-**Session.** The session header shows the session tile, name, address, live status (`Connected · 0:04`, `Connecting…`, `Password required`, `Failed`), a pop-out button and **Disconnect** / **Close**. A connected session shows the remote framebuffer aspect-fitted in a rounded frame, with an optional footer showing input hints, framebuffer dimensions and the server name.
+**Session.** The session header shows the session tile, name, address, live status (`Connected · 0:04`, `Connecting…`, `Password required`, `Failed`), a pop-out button and **Disconnect** / **Close**. A connected session shows the remote framebuffer aspect-fitted in a rounded frame, with an optional footer showing input hints, framebuffer dimensions and the server name. With **Hide local cursor** enabled, the local pointer is hidden while it is over the remote screen — in the main panel and in pop-out windows — so only the server-drawn remote cursor shows; it returns over the session header, sidebar and other controls.
 
 **Connecting, password and error states.** These are centred cards in the main panel: a spinner with title, address, stage, elapsed time and **Cancel**; a password form with an inline error, remember switch, and **Cancel** / **Connect**; and a failure card with title, message, hint, address and **Close** / **Try again**.
 
@@ -23,7 +23,7 @@ The design follows a few principles:
 
 **Settings.** The Settings screen has a rail with **Back to app**, a search field and grouped navigation for **General**, **Appearance**, **Layout**, **Shortcuts** and **About**. Typing in search replaces the navigation with matching setting rows and opens the chosen page. Pages use a title, a one-line description, and a card of hairline-separated rows with the control on the right.
 
-- **General** — default states for Remember password and Save connection, automatic reconnect, and **Clear history**.
+- **General** — default states for Remember password and Save connection, automatic reconnect, **Hide local cursor**, and **Clear history**.
 - **Appearance** — **Color scheme** (Dark / Light), a read-only Font (`Outfit`) row, **Zoom** (90–125%) and **Reduce motion** (System / On / Off).
 - **Layout** — **Sidebar side** (Left / Right), **Sidebar on launch**, **Compact rows**, and **Session footer**. Compact rows uses denser sidebar and recent rows with smaller tiles and tighter group spacing; while it is enabled, **Show avatars in compact rows** and **Show recent details in compact rows** can hide avatars or addresses and times for a text-only list.
 - **Shortcuts** — the window-level keyboard shortcuts: new connection, open settings, zoom in/out/reset, close session and back to app.
