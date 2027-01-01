@@ -83,6 +83,8 @@ pub struct Settings {
     pub compact_show_avatars: bool,
     /// Show addresses and relative times in compact recent rows.
     pub compact_show_details: bool,
+    /// Blur addresses on recent connections until their row is hovered.
+    pub blur_recent_addresses: bool,
     /// Show the thin hint and resolution strip under a connected session.
     pub show_session_footer: bool,
     /// Default for the connect form's Remember password switch.
@@ -111,6 +113,7 @@ impl Default for Settings {
             compact_rows: false,
             compact_show_avatars: true,
             compact_show_details: true,
+            blur_recent_addresses: true,
             show_session_footer: true,
             remember_default: true,
             save_default: false,
@@ -573,6 +576,7 @@ mod tests {
         s.settings.compact_rows = true;
         s.settings.compact_show_avatars = false;
         s.settings.compact_show_details = false;
+        s.settings.blur_recent_addresses = false;
         s.settings.show_session_footer = false;
         s.settings.remember_default = false;
         s.settings.save_default = true;
@@ -593,6 +597,7 @@ mod tests {
         assert!(parsed.settings.compact_rows);
         assert!(parsed.settings.compact_show_avatars);
         assert!(parsed.settings.compact_show_details);
+        assert!(parsed.settings.blur_recent_addresses);
         assert!(parsed.settings.sidebar_open);
         assert_eq!(parsed.settings.sidebar_side, "left");
         assert_eq!(parsed.settings.color_scheme, "dark");
