@@ -30,7 +30,7 @@ Framyne is a desktop VNC client for connecting to remote screens over RFB. It ta
 - **Saved connections** — optionally name and save an address. Saved rows have a menu to connect (or disconnect when already connected), rename, or delete.
 - **Multiple sessions** — keep several sessions open at once in the sidebar while working on another screen or on Home.
 - **Pop-out windows** — move a connected session into its own resizable window, toggle full screen with `F11`, and dock it back into the main window. Pop-outs keep running when the main window is closed.
-- **Passwords** — connect to servers using no authentication or VNC Authentication. **Remember password** stores secrets in the operating system's secure store: macOS Keychain, Windows Credential Manager, or Linux Secret Service via `secret-tool`. Passwords are never written to Framyne's config file, history or logs.
+- **Passwords** — connect to servers using no authentication or VNC Authentication. **Remember password** stores secrets in the operating system's secure store: macOS Keychain, Windows Credential Manager, or Linux Secret Service via `secret-tool`.
 - **History** — recent connection attempts are grouped by day, searchable, and ready to reconnect. Up to 30 entries are kept.
 - **Appearance and layout** — dark and light color schemes, interface zoom from 90% to 125%, reduced motion, sidebar side and startup state, compact rows (with optional avatars and recent details), and the session footer.
 - **Settings** — searchable panes for General, Appearance, Layout, Shortcuts and About. The About pane shows the app version and checks GitHub Releases for updates, with a link to download a newer release.
