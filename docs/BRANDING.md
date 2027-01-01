@@ -2,7 +2,7 @@
 
 **Tagline:** Remote screens, beautifully framed.
 
-Framyne is a Tayvarn product. The sidebar footer reads "Made by Tayvarn" beside the version, and the About page shows the official Tayvarn lockup — white on dark, black on light — with a link to [tayvarn.net](https://tayvarn.net).
+Framyne is a Tayvarn product. The sidebar footer reads "Made by Tayvarn" beside the version, and every Settings page ends with the official Tayvarn lockup — white on dark, black on light — beside "Made by Tayvarn"; clicking it opens [tayvarn.net](https://tayvarn.net).
 
 Always write the product name as **Framyne** — capital F, lowercase `ramyne` — in prose, headings, UI copy, documentation and links (`github.com/Tayvarn/Framyne`). Lowercase `framyne` is reserved for the executable, crate name, config file and paths, identifiers and bundle names where the platform requires it.
 
