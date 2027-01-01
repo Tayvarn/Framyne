@@ -99,6 +99,12 @@ fn build(dark: bool) -> Kit {
     k.c.submit_hover = deep;
     k.c.contrast_hover = deep;
     k.c.contrast_pressed = deep;
+    // The theme outlines primary buttons with a 0.5 pt ring (light in dark mode, grey in light
+    // mode). Keep the inset highlights and drop shadow, but drop the outer ring so the blue
+    // Submit buttons stay clean against the panel.
+    k.elevation
+        .button_contrast
+        .retain(|s| s.inset || s.blur > 0.0 || s.spread <= 0.0);
     k
 }
 
@@ -107,4 +113,26 @@ pub fn kit(dark: bool) -> &'static Kit {
     static KITS: [[OnceLock<Kit>; 2]; 2] = [const { [const { OnceLock::new() }; 2] }; 2];
     let srgb = rune::theme::blends_srgb();
     KITS[dark as usize][srgb as usize].get_or_init(|| rune::theme::with_blend(srgb, || build(dark)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn primary_buttons_have_no_outer_outline_ring() {
+        for dark in [false, true] {
+            let layers = &kit(dark).elevation.button_contrast;
+            assert!(
+                !layers
+                    .iter()
+                    .any(|s| !s.inset && s.blur == 0.0 && s.spread > 0.0),
+                "dark {dark}: primary button still has an outline ring: {layers:?}"
+            );
+            assert!(
+                layers.iter().any(|s| s.blur > 0.0),
+                "dark {dark}: primary button lost its drop shadow"
+            );
+        }
+    }
 }
