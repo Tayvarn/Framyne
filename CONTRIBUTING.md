@@ -1,10 +1,10 @@
 # Contributing to Framyne
 
-Thanks for taking the time to contribute. Bug reports, fixes, tests and documentation improvements are all welcome.
+Thanks for taking the time to contribute. Bug reports, fixes, tests and documentation improvements are all welcome. By participating, you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Please report security problems privately as described in [SECURITY.md](SECURITY.md), not in public issues.
 
 ## Ground rules
 
-- **Keep dependencies minimal.** Framyne uses Rune and its companion crates (`rune-kit` and the theme package, pinned to the same revision), `serde`/`serde_json`, and `ureq` for the update check. New dependencies need a short justification in the pull request: what they replace, their licence, and why the standard library or Rune cannot do it.
+- **Keep dependencies minimal.** Framyne uses Rune and its companion crates (`rune-kit` and the theme package, pinned to the same revision), `serde`/`serde_json`, and `ureq` for the update check. New dependencies need a short justification in the pull request: what they replace, their licence, and why the standard library or Rune cannot do it. Update `Cargo.lock` and refresh `THIRD_PARTY_NOTICES.md` and `licenses/` in the same pull request when dependencies or bundled assets change.
 - **Keep the scope focused.** Windows, macOS and Linux desktops; VNC over RFB 3.3/3.7/3.8. Changes to the project name, supported platforms or scope should be agreed with the maintainer first.
 
 ## Development setup
@@ -57,20 +57,23 @@ The `--snap` CLI and scene definitions live in `src/main.rs` and `demo_scene` in
 
 ## Release process
 
-Releases are cut from tags on `main`:
+Releases are cut from `main`, and the tag matches the version in `Cargo.toml`:
+
+1. Update `version` in `Cargo.toml` and run `cargo check --all-targets` so `Cargo.lock` records the same version. Merge the change through a pull request with green CI.
+2. Tag the merged commit on `main` and push the tag:
 
 ```sh
 git tag v0.8.3
 git push origin v0.8.3
 ```
 
-Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds Linux x86-64, macOS arm64 and Windows x86-64 artifacts on native runners, writes `SHA256SUMS.txt` and publishes a GitHub Release. The workflow passes the tag as `FRAMYNE_VERSION`, and `build.rs` stamps that version into the app, so the version shown in Framyne always matches the release tag.
+Pushing a `v*` tag runs `.github/workflows/release.yml`, which verifies that the tag matches `Cargo.toml`, builds Linux x86-64, macOS arm64 and Windows x86-64 artifacts on native runners, writes `SHA256SUMS.txt` and publishes a GitHub Release. The workflow passes the tag as `FRAMYNE_VERSION`, and `build.rs` stamps that version into the app, so the version shown in Framyne always matches the release tag.
 
-The release workflow packages unsigned artifacts (macOS is ad-hoc signed only) and never enables the `dev-tools` feature.
+The release workflow packages unsigned artifacts (macOS is ad-hoc signed only), includes `LICENSE`, `THIRD_PARTY_NOTICES.md` and the license files under `licenses/`, and never enables the `dev-tools` feature.
 
 ## Reporting bugs
 
-Open an issue at [github.com/tayvarn/framyne/issues](https://github.com/tayvarn/framyne/issues) with:
+Open an issue using the bug report template at [github.com/tayvarn/framyne/issues](https://github.com/tayvarn/framyne/issues) with:
 
 - the Framyne version (shown in **Settings → About**);
 - your operating system and desktop session (X11, Wayland, Windows or macOS);

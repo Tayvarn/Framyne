@@ -1,0 +1,72 @@
+name: Bug report
+description: Report a reproducible problem with Framyne.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Framyne. Do not include passwords, keychain secrets, or credentials for systems you do not own. For security vulnerabilities, follow [SECURITY.md](https://github.com/tayvarn/framyne/blob/main/SECURITY.md) instead of opening a public issue.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the exact error message or unexpected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Framyne...
+        2. Connect to...
+        3. See...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Framyne version
+      description: Shown in Settings -> About.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Linux (X11)
+        - Linux (Wayland)
+        - macOS
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: VNC server software and version
+      placeholder: "TigerVNC 1.15, RealVNC 7, etc."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots or recordings
+      description: Remove passwords, private hostnames and other sensitive details before posting.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I removed passwords, tokens and private details from this report.
+          required: true

@@ -5,7 +5,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -18,8 +18,32 @@ env:
   CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
+  verify:
+    name: Verify tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check tag matches Cargo.toml and main
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          CRATE_VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          if [ "$VERSION" != "$CRATE_VERSION" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${CRATE_VERSION}."
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::Tag ${GITHUB_REF_NAME} is not on main."
+            exit 1
+          fi
+
   linux:
     name: Build Linux x86-64
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -55,8 +79,10 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           NAME="framyne-${VERSION}-linux-x86_64"
-          mkdir -p "dist/$NAME"
-          cp target/release/framyne README.md LICENSE "dist/$NAME/"
+          mkdir -p "dist/$NAME/licenses"
+          cp target/release/framyne README.md LICENSE THIRD_PARTY_NOTICES.md "dist/$NAME/"
+          cp licenses/* "dist/$NAME/licenses/"
+          cp assets/fonts/Outfit-OFL.txt "dist/$NAME/licenses/"
           cp -r branding "dist/$NAME/branding"
           printf '%s\n' "This build is unsigned: it carries no code-signing certificate." "Verify it with SHA256SUMS.txt from the release page before running." > "dist/$NAME/UNSIGNED.txt"
           tar -czf "dist/$NAME.tar.gz" -C dist "$NAME"
@@ -69,6 +95,7 @@ jobs:
 
   macos:
     name: Build macOS arm64
+    needs: verify
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -89,10 +116,12 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           APP="dist/Framyne.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
           cp target/release/framyne "$APP/Contents/MacOS/framyne"
           cp assets/icons/framyne.icns "$APP/Contents/Resources/framyne.icns"
-          cp LICENSE "$APP/Contents/Resources/LICENSE"
+          cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
+          cp licenses/* "$APP/Contents/Resources/licenses/"
+          cp assets/fonts/Outfit-OFL.txt "$APP/Contents/Resources/licenses/"
           cat > "$APP/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -106,8 +135,10 @@ jobs:
             <key>CFBundleExecutable</key><string>framyne</string>
             <key>CFBundleIconFile</key><string>framyne</string>
             <key>CFBundlePackageType</key><string>APPL</string>
+            <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
             <key>LSMinimumSystemVersion</key><string>13.0</string>
             <key>NSHighResolutionCapable</key><true/>
+            <key>NSHumanReadableCopyright</key><string>Copyright © 2027 Fraser Griffiths</string>
           </dict>
           </plist>
           PLIST
@@ -173,6 +204,7 @@ jobs:
 
   windows:
     name: Build Windows x86-64
+    needs: verify
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -192,8 +224,10 @@ jobs:
         run: |
           $version = "$env:GITHUB_REF_NAME".TrimStart("v")
           $stage = "dist\framyne-$version-windows-x86_64"
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item target\release\framyne.exe, README.md, LICENSE -Destination $stage
+          New-Item -ItemType Directory -Force -Path "$stage\licenses" | Out-Null
+          Copy-Item target\release\framyne.exe, README.md, LICENSE, THIRD_PARTY_NOTICES.md -Destination $stage
+          Copy-Item licenses\* -Destination "$stage\licenses"
+          Copy-Item assets\fonts\Outfit-OFL.txt -Destination "$stage\licenses\Outfit-OFL.txt"
           Copy-Item -Recurse branding -Destination "$stage\branding"
           @(
             "This build is unsigned: it carries no Authenticode code-signing certificate.",
@@ -214,6 +248,8 @@ jobs:
     needs: [linux, macos, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -254,6 +290,8 @@ jobs:
           \`\`\`
 
           Framyne's interface is built in Rune with the rune-kit component library and theme tokens: Outfit, dark and light colour schemes, a crisp outline icon set, and Framyne blue for the mark, buttons and links. Linux builds need a Vulkan driver (lavapipe works), X11 or Wayland, and the usual desktop libraries (fontconfig, freetype, dbus, xkbcommon).
+
+          \`LICENSE\`, \`THIRD_PARTY_NOTICES.md\` and the license files under \`licenses/\` are included in every archive (and in \`Framyne.app/Contents/Resources\` on macOS).
           EOF
 
       - name: Create release

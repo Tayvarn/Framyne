@@ -10,7 +10,12 @@
 /build/
 /framyne
 .DS_Store
+Thumbs.db
 __pycache__/
+.idea/
+.vscode/
+*.swp
+*.swo
 
 # Rust build output
 /target/

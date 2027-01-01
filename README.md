@@ -22,7 +22,7 @@
 
 ![Framyne in light mode](docs/design/15-home-light.png)
 
-Framyne is a desktop VNC client for connecting to remote screens over RFB. It talks to standard RFB 3.3, 3.7 and 3.8 servers with no authentication or VNC Authentication, and shows the remote framebuffer in a native window built with Rune and `rune-kit`.
+Framyne is a desktop VNC client for connecting to remote screens over RFB. It talks to standard RFB 3.3, 3.7 and 3.8 servers using None or VNC Authentication security, and shows the remote framebuffer in a native window built with Rune and `rune-kit`.
 
 ## Features
 
@@ -30,7 +30,7 @@ Framyne is a desktop VNC client for connecting to remote screens over RFB. It ta
 - **Saved connections** — optionally name and save an address. Saved rows have a menu to connect (or disconnect when already connected), rename, or delete.
 - **Multiple sessions** — keep several sessions open at once in the sidebar while working on another screen or on Home.
 - **Pop-out windows** — move a connected session into its own resizable window, toggle full screen with `F11`, and dock it back into the main window. Pop-outs keep running when the main window is closed.
-- **Passwords** — connect to servers using no authentication or VNC Authentication. **Remember password** stores secrets in the operating system's secure store: macOS Keychain, Windows Credential Manager, or Linux Secret Service via `secret-tool`.
+- **Passwords** — connect to servers using None or VNC Authentication security. **Remember password** stores secrets in the operating system's secure store: macOS Keychain, Windows Credential Manager, or Linux Secret Service via `secret-tool` (from `libsecret-tools`).
 - **History** — recent connection attempts are grouped by day, searchable, and ready to reconnect. Up to 30 entries are kept.
 - **Appearance and layout** — dark and light color schemes, interface zoom from 90% to 125%, reduced motion, sidebar side and startup state, compact rows (with optional avatars and recent details), and the session footer.
 - **Settings** — searchable panes for General, Appearance, Layout, Shortcuts and About. The About pane shows the app version and checks GitHub Releases for updates, with a link to download a newer release.
@@ -98,7 +98,10 @@ Settings, saved connections and history are stored in `framyne.json`:
 - [docs/DESIGN.md](docs/DESIGN.md) — interface overview and screenshots.
 - [docs/BRANDING.md](docs/BRANDING.md) — logo, colours, typography and voice.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, tests, commit style and releases.
+- [SECURITY.md](SECURITY.md) — reporting vulnerabilities privately.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community expectations and enforcement.
+- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — bundled fonts and third-party licenses.
 
 ## License
 
-[MIT](LICENSE) © 2027 Fraser Griffiths. Framyne is a Tayvarn product. The interface bundles Outfit under the SIL Open Font License 1.1; see [docs/BRANDING.md](docs/BRANDING.md).
+[MIT](LICENSE) © 2027 Fraser Griffiths. Framyne is a Tayvarn product. The interface bundles Outfit, Inter and IBM Plex Mono under the SIL Open Font License 1.1; see [docs/BRANDING.md](docs/BRANDING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for all bundled third-party components.
