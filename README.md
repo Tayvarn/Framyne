@@ -33,7 +33,7 @@ Framyne is a desktop VNC client for connecting to remote screens over RFB. It ta
 - **Hide local cursor** — optionally hide your computer's pointer over a connected remote screen so only the remote cursor is visible. The local pointer returns over Framyne's controls and when you leave the screen.
 - **Passwords** — connect to servers using None or VNC Authentication security. **Remember password** stores secrets in the operating system's secure store: macOS Keychain, Windows Credential Manager, or Linux Secret Service via `secret-tool` (from `libsecret-tools`).
 - **History** — recent connection attempts are grouped by day, searchable, and ready to reconnect. Up to 30 entries are kept.
-- **Appearance and layout** — dark and light color schemes, interface zoom from 90% to 125%, reduced motion, sidebar side and startup state, compact rows (with optional avatars and recent details), and the session footer.
+- **Appearance and layout** — dark and light color schemes, interface zoom from 90% to 125%, font smoothing for thinner grayscale text, reduced motion, sidebar side and startup state, compact rows (with optional avatars and recent details), and the session footer.
 - **Settings** — searchable panes for General, Appearance, Layout, Shortcuts and About. The About pane shows the app version and checks GitHub Releases for updates, with a link to download a newer release.
 - **Keyboard shortcuts** — open a new connection (`⌘N` / `Ctrl+N`), open Settings (`⌘,` / `Ctrl+,`), zoom in and out (`⌘+` / `⌘-`, or `Ctrl++` / `Ctrl+-`, with `⌘0` / `Ctrl+0` to reset), close the active session (`⌘W` / `Ctrl+W`), and leave Settings with `Esc`.
 - **Native interface** — built with Rune's `rune-kit` components and theme tokens. See [docs/DESIGN.md](docs/DESIGN.md).

@@ -24,7 +24,7 @@ The design follows a few principles:
 **Settings.** The Settings screen has a rail with **Back to app**, a search field and grouped navigation for **General**, **Appearance**, **Layout**, **Shortcuts** and **About**. Typing in search replaces the navigation with matching setting rows and opens the chosen page. Pages use a title, a one-line description, and a card of hairline-separated rows with the control on the right.
 
 - **General** — default states for Remember password and Save connection, automatic reconnect, **Hide local cursor**, and **Clear history**.
-- **Appearance** — **Color scheme** (Dark / Light), a read-only Font (`Outfit`) row, **Zoom** (90–125%) and **Reduce motion** (System / On / Off).
+- **Appearance** — **Color scheme** (Dark / Light), a read-only Font (`Outfit`) row, **Font smoothing** (thinner grayscale text than the macOS default, on by default), **Zoom** (90–125%) and **Reduce motion** (System / On / Off).
 - **Layout** — **Sidebar side** (Left / Right), **Sidebar on launch**, **Compact rows**, and **Session footer**. Compact rows uses denser sidebar and recent rows with smaller tiles and tighter group spacing; while it is enabled, **Show avatars in compact rows** and **Show recent details in compact rows** can hide avatars or addresses and times for a text-only list.
 - **Shortcuts** — the window-level keyboard shortcuts: new connection, open settings, zoom in/out/reset, close session and back to app.
 - **About** — version, **Check for updates** with the GitHub release status and **Download update** when a newer release exists, plus Made by, Fonts, License and Source rows.

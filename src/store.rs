@@ -34,6 +34,8 @@ pub struct Settings {
     pub color_scheme: String,
     /// Interface zoom percentage: one of `ZOOM_LEVELS`.
     pub zoom: u16,
+    /// Use thinner grayscale text smoothing instead of the macOS CoreText default.
+    pub font_smoothing: bool,
     /// Start with the sidebar expanded. Toggling the sidebar updates this.
     pub sidebar_open: bool,
     /// `"left"` or `"right"`.
@@ -66,6 +68,7 @@ impl Default for Settings {
         Settings {
             color_scheme: "dark".to_string(),
             zoom: 100,
+            font_smoothing: true,
             sidebar_open: true,
             sidebar_side: "left".to_string(),
             compact_rows: false,
@@ -381,6 +384,7 @@ mod tests {
         let mut s = Store::new();
         s.settings.color_scheme = "light".into();
         s.settings.zoom = 120;
+        s.settings.font_smoothing = false;
         s.settings.sidebar_open = false;
         s.settings.sidebar_side = "right".into();
         s.settings.compact_rows = true;
@@ -402,6 +406,7 @@ mod tests {
         let partial = r#"{"version":1,"settings":{"zoom":110,"compact_rows":true}}"#;
         let parsed = Store::decode_or_new(partial);
         assert_eq!(parsed.settings.zoom, 110);
+        assert!(parsed.settings.font_smoothing);
         assert!(parsed.settings.compact_rows);
         assert!(parsed.settings.compact_show_avatars);
         assert!(parsed.settings.compact_show_details);
