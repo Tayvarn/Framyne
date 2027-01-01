@@ -11,11 +11,9 @@ env:
   CARGO_TERM_COLOR: always
   # The app version shown in the interface comes from the release tag on GitHub.
   FRAMYNE_VERSION: ${{ github.ref_name }}
-  # Release jobs build the release profile only (fmt, clippy and tests run in CI on main);
-  # no incremental state and no debug info keeps the build directories small and fast.
+  # Release jobs restore the release caches warmed by CI on main; compiled dependencies are
+  # reused and only Framyne is rebuilt and linked for the tag.
   CARGO_INCREMENTAL: "0"
-  CARGO_PROFILE_DEV_DEBUG: "0"
-  CARGO_PROFILE_TEST_DEBUG: "0"
 
 jobs:
   verify:
@@ -23,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -46,8 +44,10 @@ jobs:
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      RUSTFLAGS: "-C force-unwind-tables=no -C link-arg=-fuse-ld=lld -C link-arg=-Wl,--gc-sections -C link-arg=-Wl,--icf=all -C link-arg=-Wl,--no-eh-frame-hdr -C link-arg=-Wl,--build-id=none"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install native packages for Rune
         run: |
@@ -63,10 +63,11 @@ jobs:
           toolchain: "1.99.1"
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-linux
+          save-if: false
 
       - name: Build release binary
-        env:
-          RUSTFLAGS: "-C force-unwind-tables=no -C link-arg=-fuse-ld=lld -C link-arg=-Wl,--gc-sections -C link-arg=-Wl,--icf=all -C link-arg=-Wl,--no-eh-frame-hdr -C link-arg=-Wl,--build-id=none"
         run: cargo build --release --locked
 
       - name: Trim unwind tables from the release binary
@@ -87,7 +88,7 @@ jobs:
           printf '%s\n' "This build is unsigned: it carries no code-signing certificate." "Verify it with SHA256SUMS.txt from the release page before running." > "dist/$NAME/UNSIGNED.txt"
           tar -czf "dist/$NAME.tar.gz" -C dist "$NAME"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: dist/*.tar.gz
@@ -98,18 +99,21 @@ jobs:
     needs: verify
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      RUSTFLAGS: "-C force-unwind-tables=no -C link-arg=-Wl,-dead_strip"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99.1"
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-macos
+          save-if: false
 
       - name: Build release binary
-        env:
-          RUSTFLAGS: "-C force-unwind-tables=no -C link-arg=-Wl,-dead_strip"
         run: cargo build --release --locked
 
       - name: Package Framyne.app (ad-hoc signed) into a DMG
@@ -196,7 +200,7 @@ jobs:
           rm -f "$RW_DMG"
           ls -la artifacts
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos
           path: artifacts/*.dmg
@@ -208,13 +212,16 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99.1"
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-windows
+          save-if: false
 
       - name: Build release binary
         run: cargo build --release --locked
@@ -237,7 +244,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "artifacts" | Out-Null
           Compress-Archive -Path "$stage\*" -DestinationPath "artifacts\framyne-$version-windows-x86_64.zip" -Force
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: artifacts/*.zip
@@ -251,9 +258,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

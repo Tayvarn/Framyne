@@ -56,6 +56,18 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 opt-level = 2
 
+# CI-only profile: tests and the Linux integration binary compile unoptimised so lint,
+# test and integration jobs finish in minutes instead of rebuilding every dependency at
+# opt-level 2. The shipped release profile below is unchanged.
+[profile.ci]
+inherits = "dev"
+opt-level = 0
+debug = 0
+incremental = false
+
+[profile.ci.package."*"]
+opt-level = 0
+
 [profile.release]
 opt-level = "z"
 lto = "fat"

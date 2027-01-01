@@ -52,7 +52,7 @@ The `--snap` CLI and scene definitions live in `src/main.rs` and `demo_scene` in
 
 - Commit subjects and pull request titles follow Conventional Commits: `type(scope): imperative summary`, lowercase, no trailing period, at most 72 characters (for example `fix(rfb): handle split framebuffer rectangles`).
 - Keep each pull request focused. Describe what changed, why, and how it was tested.
-- CI (`.github/workflows/ci.yml`) must pass: formatting, Clippy, tests and release builds on Linux, macOS and Windows, plus the Docker integration suite on Linux.
+- CI (`.github/workflows/ci.yml`) must pass: formatting, Clippy, tests on Linux, macOS and Windows, a release-profile compile check, plus the Docker integration suite on Linux. Pushes to `main` also build the release binaries on all three platforms to warm the caches used by tag releases.
 - Update documentation when behaviour or controls change. Keep `README.md`, `docs/DESIGN.md` and in-app wording consistent.
 
 ## Release process

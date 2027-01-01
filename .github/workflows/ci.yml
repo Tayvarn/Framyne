@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,22 +16,19 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # No debug info in test/check binaries: the fastest links and smallest target dir on the
-  # 2-core CI runners. Release-profile builds are unaffected.
-  CARGO_PROFILE_DEV_DEBUG: "0"
-  CARGO_PROFILE_TEST_DEBUG: "0"
+  # No incremental state in CI: keeps target directories small and cache restores fast.
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  linux:
-    name: Linux — lint, test, build, integration
+  lint:
+    name: Lint — rustfmt, clippy
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 15
     env:
-      # lld links the debug/test binaries noticeably faster than GNU ld.
+      # lld links build scripts and test binaries much faster than GNU ld.
       RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install native packages for Rune
         run: |
@@ -47,68 +45,145 @@ jobs:
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Rustfmt
         run: cargo fmt --check
 
       - name: Clippy
-        run: cargo clippy --all-targets --locked -- -D warnings
+        run: cargo clippy --profile ci --all-targets --locked --no-deps -- -D warnings
+
+  test:
+    name: Test — ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-24.04
+            rustflags: "-C link-arg=-fuse-ld=lld"
+            integration: true
+          - name: macOS
+            os: macos-15
+            rustflags: ""
+            integration: false
+          - name: Windows
+            os: windows-2025
+            rustflags: ""
+            integration: false
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install native packages for Rune
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates lld libvulkan1 mesa-vulkan-drivers \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libxext-dev \
+            libfontconfig-dev libfreetype-dev libdbus-1-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test-${{ matrix.name }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Unit and headless UI tests
-        run: cargo test --all-targets --locked
+        run: cargo test --profile ci --all-targets --locked
 
-      - name: Build release binary
-        env:
-          # Smaller stripped binary: no unwind tables (panic = abort) and lld's ICF / GC.
-          RUSTFLAGS: "-C force-unwind-tables=no -C link-arg=-fuse-ld=lld -C link-arg=-Wl,--gc-sections -C link-arg=-Wl,--icf=all -C link-arg=-Wl,--no-eh-frame-hdr -C link-arg=-Wl,--build-id=none"
-        run: cargo build --release --locked
+      - name: Build binary for integration tests
+        if: matrix.integration
+        run: cargo build --profile ci --locked --bin framyne
 
       - name: Integration tests against TigerVNC in Docker
-        run: bash tests/integration/run.sh "$PWD/target/release/framyne"
+        if: matrix.integration
+        run: bash tests/integration/run.sh "$PWD/target/ci/framyne"
 
-  macos:
-    name: macOS — lint, test, build
-    runs-on: macos-15
-    timeout-minutes: 40
+  release-check:
+    name: Release profile check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.99.1"
-          components: clippy, rustfmt
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Rustfmt
-        run: cargo fmt --check
-
-      - name: Clippy
-        run: cargo clippy --all-targets --locked -- -D warnings
-
-      - name: Unit and headless UI tests
-        run: cargo test --all-targets --locked
-
-      - name: Build release binary
-        env:
-          RUSTFLAGS: "-C force-unwind-tables=no -C link-arg=-Wl,-dead_strip"
-        run: cargo build --release --locked
-
-  windows:
-    name: Windows — lint, test, build
-    runs-on: windows-2025
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
+      - name: Install native packages for Rune
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates lld libvulkan1 mesa-vulkan-drivers \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libxext-dev \
+            libfontconfig-dev libfreetype-dev libdbus-1-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.99.1"
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Unit and headless UI tests
-        run: cargo test --all-targets --locked
+      - name: Check release profile
+        run: cargo check --release --all-targets --locked
+
+  # On main, build the real release binaries on every target and publish their caches under
+  # the same keys as release.yml. A tag then restores compiled dependencies and only has to
+  # rebuild Framyne and link, which also validates the release profile on each OS.
+  release-warm:
+    name: Release build — ${{ matrix.name }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-24.04
+            shared-key: release-linux
+            rustflags: "-C force-unwind-tables=no -C link-arg=-fuse-ld=lld -C link-arg=-Wl,--gc-sections -C link-arg=-Wl,--icf=all -C link-arg=-Wl,--no-eh-frame-hdr -C link-arg=-Wl,--build-id=none"
+          - name: macOS
+            os: macos-15
+            shared-key: release-macos
+            rustflags: "-C force-unwind-tables=no -C link-arg=-Wl,-dead_strip"
+          - name: Windows
+            os: windows-2025
+            shared-key: release-windows
+            rustflags: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install native packages for Rune
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates lld libvulkan1 mesa-vulkan-drivers \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libxext-dev \
+            libfontconfig-dev libfreetype-dev libdbus-1-dev pkg-config
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.1"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ matrix.shared-key }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build release binary
         run: cargo build --release --locked
