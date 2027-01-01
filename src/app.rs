@@ -434,6 +434,11 @@ impl App {
         update::open_url(url)
     }
 
+    /// Opens Tayvarn's website in the browser from Settings → About.
+    pub fn open_tayvarn_website(&mut self) -> bool {
+        update::open_url(update::TAYVARN_URL)
+    }
+
     pub fn persist(&self) {
         if let Some(path) = &self.store_path {
             paths::save_file(path, &self.store);

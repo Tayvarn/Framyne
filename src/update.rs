@@ -13,6 +13,8 @@ use std::time::Duration;
 pub const REPO: &str = "Tayvarn/Framyne";
 /// Human-facing releases page.
 pub const RELEASES_URL: &str = "https://github.com/Tayvarn/Framyne/releases";
+/// Tayvarn's website, linked from Settings → About.
+pub const TAYVARN_URL: &str = "https://tayvarn.net";
 /// GitHub REST endpoint for the latest published release.
 pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/Tayvarn/Framyne/releases/latest";
 
@@ -114,9 +116,18 @@ pub fn fetch_latest() -> Result<Release, String> {
     parse_latest(&body)
 }
 
-/// Opens an `https://github.com/...` page in the user's default browser.
+/// Whether `url` is one of the HTTPS pages Framyne may open in the browser.
+pub fn is_allowed_url(url: &str) -> bool {
+    url.starts_with("https://github.com/")
+        || url == TAYVARN_URL
+        || url.starts_with("https://tayvarn.net/")
+        || url.starts_with("https://tayvarn.net?")
+        || url.starts_with("https://tayvarn.net#")
+}
+
+/// Opens an allowed Framyne or Tayvarn page in the user's default browser.
 pub fn open_url(url: &str) -> bool {
-    if !url.starts_with("https://github.com/") {
+    if !is_allowed_url(url) {
         return false;
     }
     #[cfg(target_os = "macos")]
@@ -195,7 +206,18 @@ mod tests {
     }
 
     #[test]
-    fn open_url_only_accepts_github_https_pages() {
+    fn open_url_only_accepts_framynes_own_https_pages() {
+        assert_eq!(TAYVARN_URL, "https://tayvarn.net");
+        assert!(is_allowed_url(TAYVARN_URL));
+        assert!(is_allowed_url("https://tayvarn.net/"));
+        assert!(is_allowed_url("https://tayvarn.net/brand"));
+        assert!(is_allowed_url(RELEASES_URL));
+        assert!(is_allowed_url("https://github.com/Tayvarn/Framyne"));
+        assert!(!is_allowed_url("https://tayvarn.net.evil.example"));
+        assert!(!is_allowed_url("https://evil.example/tayvarn.net"));
+        assert!(!is_allowed_url("http://tayvarn.net"));
+        assert!(!is_allowed_url("file:///etc/passwd"));
+        assert!(!is_allowed_url("http://example.com"));
         assert!(!open_url("file:///etc/passwd"));
         assert!(!open_url("http://example.com"));
     }

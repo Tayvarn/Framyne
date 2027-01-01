@@ -21,13 +21,13 @@ The design follows a few principles:
 
 **Pop-out window.** A connected session can open in its own resizable window, keyed to the session and scaled to fit the remote screen. It starts at the framebuffer's native size when that fits comfortably, otherwise scaled down. A floating pill holds **Full screen** and **Dock back**; `F11` toggles full screen and `⌘W` / `Ctrl+W` closes the window. The main panel shows a placeholder with **Show window** and **Bring back** while the session is popped out. Pop-out windows keep the app running when the main window closes; closing the last window quits.
 
-**Settings.** The Settings screen has a rail with **Back to app**, a search field and grouped navigation for **General**, **Appearance**, **Layout**, **Shortcuts** and **About**. Typing in search replaces the navigation with matching setting rows and opens the chosen page. Pages use a title, a one-line description, and a card of hairline-separated rows with the control on the right.
+**Settings.** The Settings screen has a rail with **Back to app**, a search field and grouped navigation for **General**, **Appearance**, **Layout**, **Shortcuts** and **About**. Typing in search replaces the navigation with matching setting rows and opens the chosen page. Pages use a title, a one-line description, a card of hairline-separated rows with the control on the right, and a footer with the Tayvarn lockup and "Made by Tayvarn".
 
 - **General** — default states for Remember password and Save connection, automatic reconnect, **Hide local cursor**, and **Clear history**.
 - **Appearance** — **Color scheme** (Dark / Light), a read-only Font (`Outfit`) row, **Font smoothing** (thinner grayscale text than the macOS default, on by default), **Zoom** (90–125%) and **Reduce motion** (System / On / Off).
 - **Layout** — **Sidebar side** (Left / Right), **Sidebar on launch**, **Compact rows**, and **Session footer**. Compact rows uses denser sidebar and recent rows with smaller tiles and tighter group spacing; while it is enabled, **Show avatars in compact rows** and **Show recent details in compact rows** can hide avatars or addresses and times for a text-only list.
 - **Shortcuts** — the window-level keyboard shortcuts: new connection, open settings, zoom in/out/reset, close session and back to app.
-- **About** — version, **Check for updates** with the GitHub release status and **Download update** when a newer release exists, plus Made by, Fonts, License and Source rows.
+- **About** — version, **Check for updates** with the GitHub release status and **Download update** when a newer release exists, plus Fonts, License and Source rows.
 
 **Dialogs and toasts.** Rename uses a small modal dialog with a text field and **Cancel** / **Rename**. Edit uses a modal with a live tile preview, an icon field, a colour picker with suggested swatches, and **Reset** / **Cancel** / **Save**. Toasts, such as the notice when the system password store is unavailable, appear with a title, description, icon and close button.
 

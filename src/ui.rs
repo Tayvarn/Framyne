@@ -2489,7 +2489,8 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
         ))
         .opacity_motion(Spring::new(0.18, 0.0))
         .child(header)
-        .child(body);
+        .child(body)
+        .child(settings_footer(s, k));
 
     col()
         .key("settings-scroll")
@@ -2509,6 +2510,42 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
                     .child(rail)
                     .child(page_col),
             ),
+        )
+}
+
+fn settings_footer(s: &App, k: &Kit) -> El {
+    let c = &k.c;
+    col()
+        .w_full()
+        .gap(20.0)
+        .child(rule(0.5, c.border_base).w_full())
+        .child(
+            row()
+                .key("settings-tayvarn-link")
+                .role("button")
+                .label("Made by Tayvarn")
+                .help("Open https://tayvarn.net")
+                .self_start()
+                .gap(10.0)
+                .center_y()
+                .ml(-8.0)
+                .px(8.0)
+                .py(6.0)
+                .radius(6.0)
+                .hover(c.hover)
+                .press(c.pressed)
+                .hover_motion(motion::INSTANT, motion::INSTANT)
+                .focusable(true)
+                .focus_ring(2.0, 1.0, c.border_focus)
+                .on_press(|s: &mut App| {
+                    s.open_tayvarn_website();
+                })
+                .child(crate::brand::tayvarn_wordmark(16.0, s.is_dark()))
+                .child(
+                    text("Made by Tayvarn")
+                        .font(k.ty.text_xsmall_medium)
+                        .color(c.text_faint),
+                ),
         )
 }
 
@@ -3054,13 +3091,6 @@ fn settings_about(s: &App, k: &Kit) -> El {
             value_text(k, current),
         ),
         setting_row(k, "about-updates", "Updates", &update_desc, update_control),
-        setting_row(
-            k,
-            "about-maker",
-            "Made by",
-            "A Tayvarn product. Tayvarn is a British software company.",
-            value_text(k, "Tayvarn"),
-        ),
         setting_row(
             k,
             "about-fonts",
@@ -4776,19 +4806,58 @@ mod tests {
     }
 
     #[test]
-    fn footer_and_about_credit_tayvarn() {
+    fn footer_and_settings_pages_credit_tayvarn() {
         let rt = runtime(demo());
         let credit = rt
             .elements()
             .into_iter()
             .find(|e| e.key.as_deref() == Some("made-by-tayvarn"))
-            .expect("footer credit");
+            .expect("sidebar credit");
         assert_eq!(credit.text.as_deref(), Some("Made by Tayvarn"));
+
+        for dark in [true, false] {
+            for page in SettingsPage::ALL {
+                let mut a = demo();
+                if !dark {
+                    a.store.settings.color_scheme = "light".into();
+                }
+                a.open_settings(page);
+                let rt = runtime(a);
+                assert!(
+                    rt.find("setting-about-maker").is_none(),
+                    "About no longer carries its own Made by row"
+                );
+                let wordmark = rt
+                    .elements()
+                    .into_iter()
+                    .find(|e| e.key.as_deref() == Some("tayvarn-wordmark"))
+                    .unwrap_or_else(|| panic!("{page:?} dark={dark} Tayvarn wordmark"));
+                assert_eq!(wordmark.role, "img");
+                assert_eq!(wordmark.label.as_deref(), Some("Tayvarn"));
+                assert!(
+                    wordmark.rect[2] > wordmark.rect[3] * 4.0,
+                    "Tayvarn lockup keeps its wide aspect ratio: {:?}",
+                    wordmark.rect
+                );
+                let link = rt
+                    .elements()
+                    .into_iter()
+                    .find(|e| e.key.as_deref() == Some("settings-tayvarn-link"))
+                    .unwrap_or_else(|| panic!("{page:?} dark={dark} Tayvarn link"));
+                assert_eq!(link.role, "button");
+                assert_eq!(link.label.as_deref(), Some("Made by Tayvarn"));
+                assert!(
+                    rt.elements()
+                        .iter()
+                        .any(|e| e.text.as_deref() == Some("Made by Tayvarn")),
+                    "{page:?} dark={dark} footer text"
+                );
+            }
+        }
 
         let mut a = demo();
         a.open_settings(SettingsPage::About);
         let rt = runtime(a);
-        assert!(rt.find("setting-about-maker").is_some());
         assert!(
             rt.elements()
                 .iter()
