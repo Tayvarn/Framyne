@@ -384,7 +384,7 @@ where
         .key(key)
         .role("button")
         .label(label.to_string())
-        .h(if compact { 24.0 } else { 28.0 })
+        .h(if compact { 24.0 } else { 32.0 })
         .w_full()
         .px(if compact { 6.0 } else { 8.0 })
         .gap(if compact { 6.0 } else { 8.0 })
@@ -421,7 +421,7 @@ fn section_label(k: &Kit, label: &str, count: usize, compact: bool) -> El {
     let c = &k.c;
     row()
         .w_full()
-        .h(if compact { 20.0 } else { 26.0 })
+        .h(if compact { 20.0 } else { 28.0 })
         .pt(if compact { 6.0 } else { 12.0 })
         .px(if compact { 6.0 } else { 8.0 })
         .center_y()
@@ -535,7 +535,7 @@ fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
         .key(format!("session-chip-{id}"))
         .w_full()
         .h(row_h)
-        .gap(2.0)
+        .gap(4.0)
         .center_y()
         .radius(6.0)
         .fill(if selected {
@@ -660,7 +660,7 @@ fn saved_sidebar_row(
         .key(format!("saved-{index}"))
         .w_full()
         .h(row_h)
-        .gap(2.0)
+        .gap(4.0)
         .center_y()
         .child(open_area)
         .child(more)
@@ -856,8 +856,8 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
         .key("sidebar-header")
         .w_full()
         .h(header_h)
-        .pl(6.0)
-        .pr(2.0)
+        .pl(8.0)
+        .pr(0.0)
         .center_y()
         .justify_between()
         .child(
@@ -935,13 +935,13 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
         .key("sidebar-inner")
         .w(SIDEBAR_W)
         .h_full()
-        .pl(11.0)
-        .pr(11.0)
+        .pl(12.0)
+        .pr(12.0)
         .pt(pt)
-        .pb(if compact { 8.0 } else { 10.0 })
+        .pb(if compact { 8.0 } else { 12.0 })
         .gap(2.0)
         .child(header)
-        .child(el().h(if compact { 4.0 } else { 6.0 }))
+        .child(el().h(if compact { 4.0 } else { 8.0 }))
         .child(nav_row(
             k,
             "home",
@@ -1043,7 +1043,7 @@ fn group_of(now: u64, at: u64) -> usize {
 
 fn home_view(s: &App, k: &Kit) -> El {
     let c = &k.c;
-    let mut content = col().w_full().max_w(760.0).px(24.0).pt(20.0).pb(48.0);
+    let mut content = col().w_full().max_w(760.0).px(24.0).pt(24.0).pb(48.0);
 
     // New connection.
     let url_input = TextInput::new(&s.form.url)
@@ -1084,7 +1084,7 @@ fn home_view(s: &App, k: &Kit) -> El {
         row()
             .key("form-error")
             .w_full()
-            .gap(6.0)
+            .gap(8.0)
             .center_y()
             .child(icon(&theme_icons::CIRCLE_EXCLAMATION, 14.0).color(c.danger.fg))
             .child(text(s.form.error.clone()).font(k.ty.ui).color(c.danger.fg))
@@ -1144,7 +1144,7 @@ fn home_view(s: &App, k: &Kit) -> El {
         .gap(12.0)
         .child(
             col()
-                .gap(4.0)
+                .gap(6.0)
                 .child(
                     text("Connect to a screen")
                         .font(TextStyle::new(20.0, 640.0).lh(28.0))
@@ -1200,7 +1200,7 @@ fn home_view(s: &App, k: &Kit) -> El {
         .key("recent-head")
         .w_full()
         .h(if compact { 24.0 } else { 30.0 })
-        .pl(6.0)
+        .pl(8.0)
         .gap(8.0)
         .center_y()
         .child(
@@ -1234,14 +1234,14 @@ fn home_view(s: &App, k: &Kit) -> El {
     let mut recent = col()
         .key("recent")
         .w_full()
-        .pt(if compact { 16.0 } else { 26.0 })
+        .pt(if compact { 16.0 } else { 24.0 })
         .child(head);
     if !has_history {
         recent = recent.child(
             col()
                 .w_full()
-                .pt(if compact { 6.0 } else { 10.0 })
-                .pl(6.0)
+                .pt(if compact { 6.0 } else { 8.0 })
+                .pl(8.0)
                 .child(
                     text("Connections you open appear here, ready to reconnect.")
                         .font(if compact { k.ty.ui_compact } else { k.ty.ui })
@@ -1253,7 +1253,7 @@ fn home_view(s: &App, k: &Kit) -> El {
             col()
                 .w_full()
                 .pt(if compact { 8.0 } else { 12.0 })
-                .pl(6.0)
+                .pl(8.0)
                 .child(
                     text(format!(
                         "No connections match \"{}\".",
@@ -1273,9 +1273,9 @@ fn home_view(s: &App, k: &Kit) -> El {
                 current = Some(g);
                 let top = match (compact, first) {
                     (true, true) => 4.0,
-                    (true, false) => 6.0,
+                    (true, false) => 8.0,
                     (false, true) => 8.0,
-                    (false, false) => 12.0,
+                    (false, false) => 16.0,
                 };
                 recent = recent.child(
                     el().w_full().pt(top).child(
@@ -1283,7 +1283,7 @@ fn home_view(s: &App, k: &Kit) -> El {
                             .key(format!("recent-group-{g}"))
                             .w_full()
                             .h(if compact { 16.0 } else { 22.0 })
-                            .pl(6.0)
+                            .pl(8.0)
                             .center_y()
                             .child(
                                 text(groups[g])
@@ -1338,7 +1338,7 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
         .label(format!("Reconnect to {}", h.name))
         .w_full()
         .h(row_h)
-        .pl(6.0)
+        .pl(if compact { 6.0 } else { 8.0 })
         .pr(if compact { 8.0 } else { 12.0 })
         .gap(if compact { 8.0 } else { 10.0 })
         .center_y()
@@ -1560,8 +1560,8 @@ fn connected_stage(s: &App, k: &Kit, sess: &Session) -> El {
         .min_h(0.0)
         .center()
         .px(16.0)
-        .pt(4.0)
-        .pb(10.0)
+        .pt(8.0)
+        .pb(12.0)
         .child(screen);
 
     let mut info = row().gap(8.0).center_y();
@@ -1724,8 +1724,8 @@ fn popped_stage(_s: &App, k: &Kit, sess: &Session) -> El {
     let id = sess.id;
     let card = col()
         .key("popped-card")
-        .w(380.0)
-        .gap(12.0)
+        .w(400.0)
+        .gap(14.0)
         .child(
             row()
                 .gap(8.0)
@@ -1752,7 +1752,7 @@ fn popped_stage(_s: &App, k: &Kit, sess: &Session) -> El {
                 .w_full()
                 .gap(8.0)
                 .justify_end()
-                .pt(4.0)
+                .pt(8.0)
                 .child(
                     Button::new("Show window")
                         .variant(ButtonVariant::Neutral)
@@ -1797,7 +1797,7 @@ fn connecting_view(s: &App, k: &Kit, sess: &Session, stage: &str) -> El {
     let elapsed = timefmt::elapsed(((s.now - sess.started_at).max(0.0) * 1000.0) as u64);
     let card = col()
         .key("connecting-card")
-        .w(380.0)
+        .w(400.0)
         .gap(14.0)
         .child(
             row()
@@ -1846,7 +1846,7 @@ fn connecting_view(s: &App, k: &Kit, sess: &Session, stage: &str) -> El {
 fn password_view(s: &App, k: &Kit, sess: &Session) -> El {
     let c = &k.c;
     let id = sess.id;
-    let mut card = col().key("password-card").w(400.0).gap(12.0);
+    let mut card = col().key("password-card").w(400.0).gap(14.0);
     card = card.child(
         row()
             .gap(8.0)
@@ -1870,7 +1870,8 @@ fn password_view(s: &App, k: &Kit, sess: &Session) -> El {
                 .key(format!("prompt-error-{id}"))
                 .w_full()
                 .gap(8.0)
-                .padding(10.0)
+                .px(12.0)
+                .py(10.0)
                 .radius(8.0)
                 .fill(c.danger.bg)
                 .border(1.0, c.danger.border)
@@ -1922,7 +1923,7 @@ fn password_view(s: &App, k: &Kit, sess: &Session) -> El {
             .w_full()
             .gap(8.0)
             .justify_end()
-            .pt(4.0)
+            .pt(8.0)
             .child(button(
                 k,
                 &format!("prompt-cancel-{id}"),
@@ -1954,7 +1955,7 @@ fn failed_view(k: &Kit, sess: &Session, title: &str, message: &str, hint: &str) 
     let card = col()
         .key("failed-card")
         .w(440.0)
-        .gap(10.0)
+        .gap(14.0)
         .child(icon(&theme_icons::CIRCLE_EXCLAMATION, 22.0).color(c.danger.fg))
         .child(
             text(title.to_string())
@@ -1980,7 +1981,7 @@ fn failed_view(k: &Kit, sess: &Session, title: &str, message: &str, hint: &str) 
             row()
                 .w_full()
                 .h(36.0)
-                .px(12.0)
+                .px(14.0)
                 .radius(8.0)
                 .fill(c.layer_01)
                 .border(1.0, c.border_muted)
@@ -1997,7 +1998,7 @@ fn failed_view(k: &Kit, sess: &Session, title: &str, message: &str, hint: &str) 
                 .w_full()
                 .gap(8.0)
                 .justify_end()
-                .pt(6.0)
+                .pt(8.0)
                 .child(button(
                     k,
                     &format!("failed-close-{id}"),
@@ -2095,10 +2096,10 @@ pub fn popout_view(s: &App, cx: &mut Cx<App>) -> El {
                 .center()
                 .child(
                     row()
-                        .gap(8.0)
+                        .gap(10.0)
                         .center_y()
-                        .px(12.0)
-                        .py(8.0)
+                        .px(14.0)
+                        .py(9.0)
                         .radius(10.0)
                         .fill(c.bg_base.alpha(0.92))
                         .border(1.0, c.border_muted)
@@ -2114,10 +2115,10 @@ pub fn popout_view(s: &App, cx: &mut Cx<App>) -> El {
     };
     let chrome = row()
         .key("popout-chrome")
-        .pin(None, Some(12.0), Some(12.0), None)
+        .pin(None, Some(16.0), Some(16.0), None)
         .center_y()
-        .gap(2.0)
-        .padding(3.0)
+        .gap(4.0)
+        .padding(4.0)
         .radius(10.0)
         .fill(c.bg_base.alpha(0.88))
         .border(1.0, c.border_muted)
@@ -2299,9 +2300,9 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
         .key("settings-back")
         .role("button")
         .label("Back to app")
-        .h(28.0)
-        .px(6.0)
-        .gap(8.0)
+        .h(32.0)
+        .px(8.0)
+        .gap(10.0)
         .center_y()
         .radius(6.0)
         .hover(c.hover)
@@ -2317,24 +2318,23 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
         .leading_icon(&theme_icons::MAGNIFYING_GLASS)
         .plain()
         .width(None)
-        .height(28.0)
+        .height(32.0)
         .on_edit(|s: &mut App| &mut s.settings_search)
         .build(k)
         .key("settings-search");
     let mut rail = col()
         .key("settings-rail")
-        .w(248.0)
+        .w(224.0)
         .shrink()
-        .pt(48.0)
-        .pb(48.0)
-        .pr(12.0)
+        .pt(40.0)
+        .pb(40.0)
         .sticky_top(0.0)
         .child(back)
-        .child(el().h(28.0))
+        .child(el().h(24.0))
         .child(search)
         .child(el().h(16.0));
     if searching {
-        let mut results = col().key("settings-results").w_full().gap(2.0);
+        let mut results = col().key("settings-results").w_full().gap(4.0);
         let mut count = 0;
         for (i, e) in SETTINGS_INDEX.iter().enumerate() {
             if e.title.to_lowercase().contains(&query)
@@ -2349,9 +2349,10 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
                         .role("button")
                         .label(e.title)
                         .w_full()
-                        .gap(8.0)
+                        .gap(10.0)
                         .center_y()
-                        .padding(6.0)
+                        .px(8.0)
+                        .py(8.0)
                         .radius(6.0)
                         .hover(c.hover)
                         .press(c.pressed)
@@ -2387,8 +2388,8 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
         if count == 0 {
             results = results.child(
                 col()
-                    .px(6.0)
-                    .py(6.0)
+                    .px(8.0)
+                    .py(8.0)
                     .child(text("No settings match.").font(SET_UI).color(c.text_faint)),
             );
         }
@@ -2403,7 +2404,7 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
             ],
             &[SettingsPage::About],
         ];
-        let mut nav = col().key("settings-nav").w_full().gap(16.0);
+        let mut nav = col().key("settings-nav").w_full().gap(20.0);
         for (g, group) in groups.iter().enumerate() {
             let mut group_col = col()
                 .key(format!("settings-nav-group-{g}"))
@@ -2420,9 +2421,9 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
                         .label(page.title())
                         .focusable(true)
                         .w_full()
-                        .h(28.0)
-                        .px(6.0)
-                        .gap(8.0)
+                        .h(32.0)
+                        .px(8.0)
+                        .gap(10.0)
                         .center_y()
                         .radius(6.0)
                         .fill(if on { c.layer_03 } else { Color::TRANSPARENT })
@@ -2452,7 +2453,8 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
 
     let header = col()
         .key("settings-header")
-        .gap(4.0)
+        .gap(6.0)
+        .pt(6.0)
         .w_full()
         .child(
             text(s.settings_page.title())
@@ -2479,8 +2481,8 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
         .shrink()
         .min_w(0.0)
         .max_w(728.0)
-        .ml(28.0)
-        .pt(48.0)
+        .ml(32.0)
+        .pt(40.0)
         .pb(80.0)
         .gap(24.0)
         .transition(Transition::asymmetric(
@@ -2505,7 +2507,7 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
             row().w_full().px(24.0).justify_center().child(
                 row()
                     .w_full()
-                    .max_w(1008.0)
+                    .max_w(984.0)
                     .items_start()
                     .child(rail)
                     .child(page_col),
@@ -2581,7 +2583,7 @@ fn setting_row(k: &Kit, key: &str, title: &str, description: &str, control: El) 
         .key(format!("setting-{key}"))
         .w_full()
         .gap(16.0)
-        .py(20.0)
+        .py(16.0)
         .center_y()
         .child(
             col()
@@ -2698,7 +2700,7 @@ fn read_only_field(k: &Kit, name: &str) -> El {
     row()
         .w(200.0)
         .h(32.0)
-        .px(10.0)
+        .px(12.0)
         .radius(8.0)
         .fill(c.layer_01)
         .border(1.0, c.border_muted)
@@ -2916,12 +2918,12 @@ fn settings_layout(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
 
 fn keycaps(k: &Kit, keys: &[String]) -> El {
     let c = &k.c;
-    let mut r = row().gap(4.0).center_y();
+    let mut r = row().gap(6.0).center_y();
     for key in keys {
         r = r.child(
             row()
-                .h(22.0)
-                .px(7.0)
+                .h(24.0)
+                .px(8.0)
                 .radius(5.0)
                 .fill(c.layer_02)
                 .border(1.0, c.border_base)
@@ -3012,12 +3014,12 @@ fn settings_about(s: &App, k: &Kit) -> El {
     let hero = row()
         .key("settings-about-hero")
         .w_full()
-        .gap(12.0)
+        .gap(14.0)
         .center_y()
         .child(mark(36.0, brand_ink(s.is_dark())))
         .child(
             col()
-                .gap(2.0)
+                .gap(4.0)
                 .child(
                     text("Framyne")
                         .font(TextStyle::new(18.0, 500.0).lh(24.0).tracking(-0.3))
