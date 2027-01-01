@@ -2243,7 +2243,7 @@ mod tests {
     fn app_update_check_reports_available_current_and_failed_states() {
         let mut a = App::for_test();
         assert_eq!(a.update, UpdateStatus::Idle);
-        let url = "https://github.com/tayvarn/framyne/releases/tag/v99.0.0".to_string();
+        let url = "https://github.com/Tayvarn/Framyne/releases/tag/v99.0.0".to_string();
         a.apply_update_result(Ok(update::Release {
             version: "99.0.0".into(),
             url: url.clone(),

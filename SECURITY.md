@@ -3,7 +3,7 @@
 ## Supported versions
 
 Security fixes are made on `main` and shipped in the latest published
-[GitHub release](https://github.com/tayvarn/framyne/releases). Please check that
+[GitHub release](https://github.com/Tayvarn/Framyne/releases). Please check that
 you are running the latest release before reporting a problem.
 
 ## Reporting a vulnerability
@@ -12,7 +12,7 @@ you are running the latest release before reporting a problem.
 
 Report it privately through GitHub's private vulnerability reporting:
 
-<https://github.com/tayvarn/framyne/security/advisories/new>
+<https://github.com/Tayvarn/Framyne/security/advisories/new>
 
 If that page is not available, email [hello@tayvarn.net](mailto:hello@tayvarn.net)
 with `Framyne security` in the subject.

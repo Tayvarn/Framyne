@@ -10,11 +10,11 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// The GitHub repository that publishes Framyne releases.
-pub const REPO: &str = "tayvarn/framyne";
+pub const REPO: &str = "Tayvarn/Framyne";
 /// Human-facing releases page.
-pub const RELEASES_URL: &str = "https://github.com/tayvarn/framyne/releases";
+pub const RELEASES_URL: &str = "https://github.com/Tayvarn/Framyne/releases";
 /// GitHub REST endpoint for the latest published release.
-pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/tayvarn/framyne/releases/latest";
+pub const LATEST_RELEASE_API: &str = "https://api.github.com/repos/Tayvarn/Framyne/releases/latest";
 
 /// The version of this build: the GitHub release tag in official builds, otherwise the crate
 /// version.
@@ -166,14 +166,14 @@ mod tests {
     fn release_json_yields_version_and_download_page() {
         let body = r#"{
             "tag_name": "v0.8.3",
-            "html_url": "https://github.com/tayvarn/framyne/releases/tag/v0.8.3",
+            "html_url": "https://github.com/Tayvarn/Framyne/releases/tag/v0.8.3",
             "name": "Framyne 0.8.3"
         }"#;
         let rel = parse_latest(body).unwrap();
         assert_eq!(rel.version, "0.8.3");
         assert_eq!(
             rel.url,
-            "https://github.com/tayvarn/framyne/releases/tag/v0.8.3"
+            "https://github.com/Tayvarn/Framyne/releases/tag/v0.8.3"
         );
     }
 
@@ -181,7 +181,7 @@ mod tests {
     fn release_json_falls_back_to_the_releases_page_and_rejects_bad_replies() {
         let body = r#"{"tag_name":"v1.2.0","html_url":"javascript:alert(1)"}"#;
         assert_eq!(parse_latest(body).unwrap().url, RELEASES_URL);
-        let no_tag = r#"{"html_url":"https://github.com/tayvarn/framyne/releases"}"#;
+        let no_tag = r#"{"html_url":"https://github.com/Tayvarn/Framyne/releases"}"#;
         assert!(parse_latest(no_tag).is_err());
         assert!(parse_latest("not json").is_err());
     }

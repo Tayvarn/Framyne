@@ -5,7 +5,7 @@ version = "0.8.3"
 edition = "2024"
 license = "MIT"
 description = "A fast, minimal cross-platform VNC client built with Rune"
-repository = "https://github.com/tayvarn/framyne"
+repository = "https://github.com/Tayvarn/Framyne"
 rust-version = "1.99"
 
 [features]

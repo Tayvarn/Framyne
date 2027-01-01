@@ -9,10 +9,10 @@ use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
 use std::sync::mpsc::Sender;
 
-pub const REPO: &str = "tayvarn/framyne";
-pub const URL: &str = "https://github.com/tayvarn/framyne";
+pub const REPO: &str = "Tayvarn/Framyne";
+pub const URL: &str = "https://github.com/Tayvarn/Framyne";
 
-const STAR_ENDPOINT: &str = "/user/starred/tayvarn/framyne";
+const STAR_ENDPOINT: &str = "/user/starred/Tayvarn/Framyne";
 const ACCEPT_HEADER: &str = "Accept: application/vnd.github+json";
 
 /// Result of a background GitHub star operation, sent back to the app's poll loop.
@@ -179,9 +179,9 @@ mod tests {
         assert_eq!(args[0], "api");
         assert_eq!(args[1], "-H");
         assert_eq!(args[2], "Accept: application/vnd.github+json");
-        assert_eq!(args[3], "/user/starred/tayvarn/framyne");
-        assert_eq!(REPO, "tayvarn/framyne");
-        assert_eq!(URL, "https://github.com/tayvarn/framyne");
+        assert_eq!(args[3], "/user/starred/Tayvarn/Framyne");
+        assert_eq!(REPO, "Tayvarn/Framyne");
+        assert_eq!(URL, "https://github.com/Tayvarn/Framyne");
         assert_eq!(gh_candidates()[0], PathBuf::from("gh"));
     }
 
@@ -192,8 +192,8 @@ mod tests {
         assert_eq!(args[1], "--method");
         assert_eq!(args[2], "PUT");
         // The endpoint is shared with the check, so the star lands on the same repository.
-        assert_eq!(check_args()[3], "/user/starred/tayvarn/framyne");
-        assert!(args.contains(&"/user/starred/tayvarn/framyne"));
+        assert_eq!(check_args()[3], "/user/starred/Tayvarn/Framyne");
+        assert!(args.contains(&"/user/starred/Tayvarn/Framyne"));
     }
 
     #[test]

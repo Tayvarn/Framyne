@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tayvarn/framyne/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/tayvarn/framyne?style=flat-square&color=0369C9"></a>
-  <a href="https://github.com/tayvarn/framyne/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/tayvarn/framyne/ci.yml?branch=main&style=flat-square&label=ci"></a>
+  <a href="https://github.com/Tayvarn/Framyne/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Tayvarn/Framyne?style=flat-square&color=0369C9"></a>
+  <a href="https://github.com/Tayvarn/Framyne/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Tayvarn/Framyne/ci.yml?branch=main&style=flat-square&label=ci"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-071521?style=flat-square"></a>
 </p>
 
@@ -36,11 +36,11 @@ Framyne is a desktop VNC client for connecting to remote screens over RFB. It ta
 - **Settings** — searchable panes for General, Appearance, Layout, Shortcuts and About. The About pane shows the app version and checks GitHub Releases for updates, with a link to download a newer release.
 - **Keyboard shortcuts** — open a new connection (`⌘N` / `Ctrl+N`), open Settings (`⌘,` / `Ctrl+,`), zoom in and out (`⌘+` / `⌘-`, or `Ctrl++` / `Ctrl+-`, with `⌘0` / `Ctrl+0` to reset), close the active session (`⌘W` / `Ctrl+W`), and leave Settings with `Esc`.
 - **Native interface** — built with Rune's `rune-kit` components and theme tokens. See [docs/DESIGN.md](docs/DESIGN.md).
-- **Star Framyne** — with two or more sessions open, Framyne checks the GitHub CLI (`gh`) for whether you already starred the MIT-licensed [Framyne repository](https://github.com/tayvarn/framyne). If you have not, a toast offers a **Star on GitHub** button that stars it through `gh`; if you already starred it, the toast never appears.
+- **Star Framyne** — with two or more sessions open, Framyne checks the GitHub CLI (`gh`) for whether you already starred the MIT-licensed [Framyne repository](https://github.com/Tayvarn/Framyne). If you have not, a toast offers a **Star on GitHub** button that stars it through `gh`; if you already starred it, the toast never appears.
 
 ## Installation
 
-Download the archive for your platform from the [latest release](https://github.com/tayvarn/framyne/releases/latest):
+Download the archive for your platform from the [latest release](https://github.com/Tayvarn/Framyne/releases/latest):
 
 | Platform | Artifact |
 | --- | --- |

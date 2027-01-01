@@ -2879,7 +2879,7 @@ fn settings_about(s: &App, k: &Kit) -> El {
             k,
             "about-source",
             "Source",
-            "github.com/tayvarn/framyne",
+            "github.com/Tayvarn/Framyne",
             value_text(k, "GitHub"),
         ),
     ];
@@ -4262,7 +4262,7 @@ mod tests {
         a.open_settings(SettingsPage::About);
         a.update = UpdateStatus::Available {
             latest: "99.0.0".into(),
-            url: "https://github.com/tayvarn/framyne/releases/tag/v99.0.0".into(),
+            url: "https://github.com/Tayvarn/Framyne/releases/tag/v99.0.0".into(),
         };
         let rt = runtime(a);
         assert!(rt.find("about-download-update").is_some());
@@ -4311,7 +4311,7 @@ mod tests {
         assert!(
             rt.elements()
                 .iter()
-                .any(|e| e.text.as_deref() == Some("github.com/tayvarn/framyne")),
+                .any(|e| e.text.as_deref() == Some("github.com/Tayvarn/Framyne")),
             "About source points at the Tayvarn repository"
         );
     }

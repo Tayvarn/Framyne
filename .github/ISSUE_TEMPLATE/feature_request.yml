@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Framyne is a focused cross-platform VNC client. See the scope and limitations in [README.md](https://github.com/tayvarn/framyne/blob/main/README.md) before requesting a new protocol, encoding or platform.
+        Framyne is a focused cross-platform VNC client. See the scope and limitations in [README.md](https://github.com/Tayvarn/Framyne/blob/main/README.md) before requesting a new protocol, encoding or platform.
   - type: textarea
     id: problem
     attributes:

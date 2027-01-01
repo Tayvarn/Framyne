@@ -271,7 +271,7 @@ jobs:
           cat > notes.md <<EOF
           ## Framyne ${VERSION}
 
-          A [Tayvarn](https://github.com/tayvarn) product: a native VNC client for Linux, macOS and Windows, built in Rust with [Rune](https://github.com/anomalyco/rune).
+          A [Tayvarn](https://github.com/Tayvarn) product: a native VNC client for Linux, macOS and Windows, built in Rust with [Rune](https://github.com/anomalyco/rune).
 
           ### Downloads
 

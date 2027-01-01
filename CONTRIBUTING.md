@@ -73,7 +73,7 @@ The release workflow packages unsigned artifacts (macOS is ad-hoc signed only), 
 
 ## Reporting bugs
 
-Open an issue using the bug report template at [github.com/tayvarn/framyne/issues](https://github.com/tayvarn/framyne/issues) with:
+Open an issue using the bug report template at [github.com/Tayvarn/Framyne/issues](https://github.com/Tayvarn/Framyne/issues) with:
 
 - the Framyne version (shown in **Settings → About**);
 - your operating system and desktop session (X11, Wayland, Windows or macOS);

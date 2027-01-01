@@ -4,6 +4,8 @@
 
 Framyne is a Tayvarn product. The sidebar footer reads "Made by Tayvarn" beside the version, and the About page lists Tayvarn as the maker.
 
+Always write the product name as **Framyne** — capital F, lowercase `ramyne` — in prose, headings, UI copy, documentation and links (`github.com/Tayvarn/Framyne`). Lowercase `framyne` is reserved for the executable, crate name, config file and paths, identifiers and bundle names where the platform requires it.
+
 Framyne's identity is quiet and engineered: Framyne blue, deep blue, Night, Slate and white; hairline borders; Outfit typography; and an open window frame with a cursor arrow. The app keeps its quiet dark grey and light interface themes and uses Framyne blue only as a small accent — the mark on light grounds, primary buttons, links and focus rings. Brand assets such as the mark, app icons and wordmark keep their own brand colours regardless of the interface theme. See [DESIGN.md](DESIGN.md) for the interface reference.
 
 ## Logo
