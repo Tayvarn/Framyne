@@ -1189,7 +1189,7 @@ fn home_view(s: &App, k: &Kit) -> El {
         .enumerate()
         .filter(|(_, h)| {
             query.is_empty()
-                || h.name.to_lowercase().contains(&query)
+                || s.store.history_name(h).to_lowercase().contains(&query)
                 || h.url.to_lowercase().contains(&query)
         })
         .collect();
@@ -1328,14 +1328,15 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
     let compact = st.compact_rows;
     let show_avatar = !compact || st.compact_show_avatars;
     let show_details = !compact || st.compact_show_details;
-    let logo = s.store.logo_for(&h.name, &h.url);
+    let name = s.store.history_name(h);
+    let logo = s.store.logo_for(name, &h.url);
     let addr = h.url.strip_prefix("vnc://").unwrap_or(&h.url).to_string();
     let when = timefmt::relative(h.at, s.now_unix);
     let row_h = if compact { 28.0 } else { 40.0 };
     let mut r = row()
         .key(format!("recent-{index}"))
         .role("button")
-        .label(format!("Reconnect to {}", h.name))
+        .label(format!("Reconnect to {name}"))
         .w_full()
         .h(row_h)
         .pl(6.0)
@@ -1362,7 +1363,7 @@ fn recent_row(s: &App, k: &Kit, index: usize, h: &HistoryEntry) -> El {
         );
     }
     r = r.child(
-        text(h.name.clone())
+        text(name.to_string())
             .font(if compact {
                 TextStyle::new(12.5, 500.0).lh(16.0)
             } else {
@@ -4569,6 +4570,33 @@ mod tests {
         let empty = runtime(App::for_test());
         assert!(empty.find("home-search").is_none());
         assert!(empty.find("clear-history").is_none());
+    }
+
+    #[test]
+    fn recent_search_matches_the_saved_connection_name() {
+        // A legacy history entry recorded under its address is found and shown by the saved
+        // name instead.
+        let mut a = demo();
+        a.store.connections[0].name = "Design Studio".into();
+        a.store.history[1].name = "studio-mac.local:5900".into();
+        a.home_search.text = "Design".into();
+        let rt = runtime(a);
+        assert!(rt.find("recent-1").is_some());
+        assert!(rt.find("recent-0").is_none());
+        // The stale recorded name is not what the list displays or matches.
+        let mut a = demo();
+        a.store.connections[0].name = "Design Studio".into();
+        a.store.history[1].name = "Old label".into();
+        a.home_search.text = "Old label".into();
+        let rt = runtime(a);
+        assert!(rt.find("recent-1").is_none());
+        // The URL still matches.
+        let mut a = demo();
+        a.store.connections[0].name = "Design Studio".into();
+        a.store.history[1].name = "Old label".into();
+        a.home_search.text = "vnc://studio-mac.local:5900".into();
+        let rt = runtime(a);
+        assert!(rt.find("recent-1").is_some());
     }
 
     #[test]

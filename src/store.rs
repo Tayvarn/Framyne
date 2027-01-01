@@ -187,7 +187,7 @@ impl Store {
         } else {
             clean
         };
-        match self.index_of_url(canonical) {
+        let index = match self.index_of_url(canonical) {
             Some(i) => {
                 self.connections[i].name = final_name.to_string();
                 i
@@ -202,7 +202,9 @@ impl Store {
                 });
                 self.connections.len() - 1
             }
-        }
+        };
+        self.sync_history_name(canonical, final_name);
+        index
     }
 
     /// Renames the saved connection at `index`. Returns false when out of range or the name is
@@ -216,7 +218,18 @@ impl Store {
             return false;
         };
         connection.name = clean.to_string();
+        let url = connection.url.clone();
+        self.sync_history_name(&url, clean);
         true
+    }
+
+    /// Updates the recorded name of history entries for a canonical URL.
+    fn sync_history_name(&mut self, canonical: &str, name: &str) {
+        for entry in &mut self.history {
+            if entry.url == canonical {
+                entry.name = name.to_string();
+            }
+        }
     }
 
     /// Sets the custom icon and colour for the saved connection at `index`. A blank icon and
@@ -233,6 +246,18 @@ impl Store {
         connection.icon = icon.and_then(normalize_logo_icon);
         connection.color = color.map(|c| c & 0x00ff_ffff);
         true
+    }
+
+    /// The saved name for a canonical URL, when that URL has a saved connection.
+    pub fn saved_name_for(&self, canonical: &str) -> Option<&str> {
+        self.index_of_url(canonical)
+            .map(|i| self.connections[i].name.as_str())
+    }
+
+    /// The name shown for a history entry: the saved connection's current name when its URL
+    /// is saved, otherwise the name recorded with the entry.
+    pub fn history_name<'a>(&'a self, entry: &'a HistoryEntry) -> &'a str {
+        self.saved_name_for(&entry.url).unwrap_or(&entry.name)
     }
 
     /// Resolves the tile for a connection by its canonical URL. A saved connection's custom
@@ -262,10 +287,11 @@ impl Store {
     /// Records a connection attempt at the top of the history, replacing any earlier entry for
     /// the same canonical URL, and keeping at most [`HISTORY_LIMIT`] entries.
     pub fn record_history(&mut self, name: &str, canonical: &str, at: u64, ok: bool) {
+        let name = self.saved_name_for(canonical).unwrap_or(name).to_string();
         let mut next = Vec::with_capacity(self.history.len() + 1);
         next.push(HistoryEntry {
             url: canonical.to_string(),
-            name: name.to_string(),
+            name,
             at,
             ok,
         });
@@ -364,6 +390,36 @@ mod tests {
         assert_eq!(s.connections[1].name, "B");
         assert!(!s.rename_connection(5, "Nope"));
         assert_eq!(s.connections.len(), 2);
+    }
+
+    #[test]
+    fn store_history_name_prefers_the_saved_connection_name() {
+        let url = "vnc://tiny-box.taildd7242.ts.net:5999";
+        let mut s = Store::new();
+        s.record_history("tiny-box.taildd7242.ts.net:5999", url, 10, true);
+        assert_eq!(
+            s.history_name(&s.history[0]),
+            "tiny-box.taildd7242.ts.net:5999"
+        );
+        // Existing history entries pick up a saved name and follow later renames.
+        s.save_connection("Tiny Box", url, "tiny-box.taildd7242.ts.net:5999");
+        assert_eq!(s.history[0].name, "Tiny Box");
+        assert_eq!(s.history_name(&s.history[0]), "Tiny Box");
+        s.rename_connection(0, "Desk");
+        assert_eq!(s.history[0].name, "Desk");
+        assert_eq!(s.history_name(&s.history[0]), "Desk");
+        // New history records use the saved name even when the caller passes the address.
+        s.record_history("tiny-box.taildd7242.ts.net:5999", url, 20, true);
+        assert_eq!(s.history[0].name, "Desk");
+        // Legacy entries with a stale name still resolve, and removing the saved connection
+        // falls back to the recorded name.
+        s.history[0].name = "tiny-box.taildd7242.ts.net:5999".into();
+        assert_eq!(s.history_name(&s.history[0]), "Desk");
+        s.remove_connection(0);
+        assert_eq!(
+            s.history_name(&s.history[0]),
+            "tiny-box.taildd7242.ts.net:5999"
+        );
     }
 
     #[test]
