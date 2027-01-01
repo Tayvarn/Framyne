@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BIN="${1:-$ROOT/framyne}"
 case "$BIN" in /*) ;; *) BIN="$(pwd)/$BIN" ;; esac
 if [ ! -x "$BIN" ]; then
-  echo "framyne binary not found or not executable: $BIN" >&2
+  echo "Framyne binary not found or not executable: $BIN" >&2
   exit 2
 fi
 

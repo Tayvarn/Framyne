@@ -13,7 +13,7 @@ if [ -z "${1:-}" ]; then
   (cd "$ROOT" && cargo build --features dev-tools >/dev/null)
 fi
 if [ ! -x "$BIN" ]; then
-  echo "framyne binary not found at $BIN (run: cargo build --features dev-tools)" >&2
+  echo "Framyne binary not found at $BIN (run: cargo build --features dev-tools)" >&2
   exit 2
 fi
 

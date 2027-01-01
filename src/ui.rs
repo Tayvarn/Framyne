@@ -10,7 +10,7 @@ use crate::app::{App, Session, SettingsPage, StarState, Status, UpdateStatus, co
 use crate::store::{HistoryEntry, ZOOM_LEVELS};
 use crate::timefmt;
 use crate::update;
-use framyne_theme::icons as oc;
+use framyne_theme::icons as theme_icons;
 use rune::tok::motion;
 use rune::{
     Color, Cursor, Cx, El, Icon, Key, Phase, PointerButton, ScrollSpec, Shadow, Spring, TextStyle,
@@ -126,7 +126,7 @@ fn status_mark(status: &Status, k: &Kit) -> El {
         Status::Connected { .. } => dot(6.0, c.info.fg),
         Status::Connecting { .. } => Spinner::new().size(12.0).color(c.icon_muted).build(k),
         Status::NeedPassword { .. } => dot(6.0, c.warning.fg),
-        Status::Failed { .. } => icon(&oc::CIRCLE_X, 13.0).color(c.danger.fg),
+        Status::Failed { .. } => icon(&theme_icons::CIRCLE_X, 13.0).color(c.danger.fg),
     }
 }
 
@@ -167,7 +167,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         toasts.push(
             Toast::new("framyne-toast", "Password not saved")
                 .description(msg.clone())
-                .icon(k, &oc::CIRCLE_EXCLAMATION)
+                .icon(k, &theme_icons::CIRCLE_EXCLAMATION)
                 .closable()
                 .build(k),
         );
@@ -192,7 +192,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         };
         let mut toast = Toast::new("framyne-star-toast", title)
             .description(description)
-            .icon(k, &oc::GITHUB)
+            .icon(k, &theme_icons::GITHUB)
             .on_close(|s: &mut App| s.dismiss_star_toast());
         if let Some(label) = action {
             toast = toast.action(k, label, true, |s: &mut App, _: &mut Tx| s.star_repo());
@@ -264,7 +264,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         base = base.child(wrap.child(icon_button(
             k,
             "open-sidebar",
-            &oc::SIDEBAR,
+            &theme_icons::SIDEBAR,
             "Show sidebar",
             IconButtonVariant::GhostMuted,
             ControlSize::Small,
@@ -488,7 +488,7 @@ fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, index: usize, selected:
     );
     let open_area = if sess.popped {
         open_area.child(
-            icon(&oc::OUTLINE_SQUARE_ARROW, 12.0)
+            icon(&theme_icons::OUTLINE_SQUARE_ARROW, 12.0)
                 .color(c.icon_muted)
                 .a11y_hidden(),
         )
@@ -499,7 +499,7 @@ fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, index: usize, selected:
     let close = icon_button(
         k,
         &format!("session-close-{id}"),
-        &oc::CLOSE,
+        &theme_icons::CLOSE,
         &format!("Close {}", sess.title),
         IconButtonVariant::GhostMuted,
         ControlSize::Mini,
@@ -576,7 +576,7 @@ fn saved_sidebar_row(
             .truncate(),
     );
     // Deleting a saved connection and connecting to it live behind a three-dot menu.
-    let trigger = IconButton::new(&oc::OUTLINE_DOTS)
+    let trigger = IconButton::new(&theme_icons::OUTLINE_DOTS)
         .label(format!("Options for {name}"))
         .variant(IconButtonVariant::GhostMuted)
         .control_size(ControlSize::Mini)
@@ -592,7 +592,11 @@ fn saved_sidebar_row(
     let connected = s.is_connected_to_url(url);
     let connect_item = MenuItem::new(if connected { "Disconnect" } else { "Connect" })
         .key(format!("saved-menu-connect-{index}"))
-        .icon(if connected { &oc::CLOSE } else { &oc::ENTER })
+        .icon(if connected {
+            &theme_icons::CLOSE
+        } else {
+            &theme_icons::ENTER
+        })
         .on_select(move |s: &mut App| {
             if connected {
                 s.disconnect_saved(index);
@@ -602,11 +606,11 @@ fn saved_sidebar_row(
         });
     let rename_item = MenuItem::new("Rename")
         .key(format!("saved-menu-rename-{index}"))
-        .icon(&oc::EDIT)
+        .icon(&theme_icons::EDIT)
         .on_select(move |s: &mut App| s.open_rename(index));
     let delete_item = MenuItem::new("Delete")
         .key(format!("saved-menu-delete-{index}"))
-        .icon(&oc::TRASH)
+        .icon(&theme_icons::TRASH)
         .danger(true)
         .on_select(move |s: &mut App| s.remove_saved(index));
     let more = Menu::new(menu_key)
@@ -727,7 +731,7 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
         .child(icon_button(
             k,
             "close-sidebar",
-            &oc::SIDEBAR_ACTIVE,
+            &theme_icons::SIDEBAR_ACTIVE,
             "Hide sidebar",
             IconButtonVariant::GhostMuted,
             ControlSize::Small,
@@ -817,7 +821,7 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
         .child(nav_row(
             k,
             "settings",
-            &oc::SETTINGS_GEAR,
+            &theme_icons::SETTINGS_GEAR,
             "Settings",
             s.settings_open,
             compact,
@@ -906,7 +910,7 @@ fn home_view(s: &App, k: &Kit) -> El {
     // New connection.
     let url_input = TextInput::new(&s.form.url)
         .placeholder("vnc://host:5900")
-        .leading_icon(&oc::TERMINAL)
+        .leading_icon(&theme_icons::TERMINAL)
         .width(None)
         .height(36.0)
         .text_style(TextStyle::new(14.0, 440.0).lh(20.0))
@@ -944,7 +948,7 @@ fn home_view(s: &App, k: &Kit) -> El {
             .w_full()
             .gap(6.0)
             .center_y()
-            .child(icon(&oc::CIRCLE_EXCLAMATION, 14.0).color(c.danger.fg))
+            .child(icon(&theme_icons::CIRCLE_EXCLAMATION, 14.0).color(c.danger.fg))
             .child(text(s.form.error.clone()).font(k.ty.ui).color(c.danger.fg))
     };
     let name_input = TextInput::new(&s.form.name)
@@ -1074,7 +1078,7 @@ fn home_view(s: &App, k: &Kit) -> El {
     if has_history {
         let search = TextInput::new(&s.home_search)
             .placeholder("Search connections")
-            .leading_icon(&oc::MAGNIFYING_GLASS)
+            .leading_icon(&theme_icons::MAGNIFYING_GLASS)
             .width(Some(if compact { 180.0 } else { 200.0 }))
             .height(if compact { 26.0 } else { 30.0 })
             .on_edit(|s: &mut App| &mut s.home_search)
@@ -1542,7 +1546,7 @@ fn popout_toggle(k: &Kit, id: u64, popped: bool) -> El {
             .build(k)
             .key("popout-toggle")
     } else {
-        IconButton::new(&oc::OUTLINE_SQUARE_ARROW)
+        IconButton::new(&theme_icons::OUTLINE_SQUARE_ARROW)
             .label("Pop out session into its own window".to_string())
             .variant(IconButtonVariant::GhostMuted)
             .control_size(ControlSize::Small)
@@ -1564,7 +1568,7 @@ fn popped_stage(_s: &App, k: &Kit, sess: &Session) -> El {
             row()
                 .gap(8.0)
                 .center_y()
-                .child(icon(&oc::OUTLINE_SQUARE_ARROW, 16.0).color(c.icon_muted))
+                .child(icon(&theme_icons::OUTLINE_SQUARE_ARROW, 16.0).color(c.icon_muted))
                 .child(
                     text("Playing in its own window")
                         .font(TextStyle::new(15.0, 600.0).lh(22.0))
@@ -1685,7 +1689,7 @@ fn password_view(s: &App, k: &Kit, sess: &Session) -> El {
         row()
             .gap(8.0)
             .center_y()
-            .child(icon(&oc::LOCK, 16.0).color(c.icon_muted))
+            .child(icon(&theme_icons::LOCK, 16.0).color(c.icon_muted))
             .child(
                 text("Password required")
                     .font(TextStyle::new(15.0, 600.0).lh(22.0))
@@ -1708,7 +1712,7 @@ fn password_view(s: &App, k: &Kit, sess: &Session) -> El {
                 .radius(8.0)
                 .fill(c.danger.bg)
                 .border(1.0, c.danger.border)
-                .child(icon(&oc::CIRCLE_EXCLAMATION, 14.0).color(c.danger.fg))
+                .child(icon(&theme_icons::CIRCLE_EXCLAMATION, 14.0).color(c.danger.fg))
                 .child(
                     text(sess.prompt_error.clone())
                         .font(k.ty.ui)
@@ -1789,7 +1793,7 @@ fn failed_view(k: &Kit, sess: &Session, title: &str, message: &str, hint: &str) 
         .key("failed-card")
         .w(440.0)
         .gap(10.0)
-        .child(icon(&oc::CIRCLE_EXCLAMATION, 22.0).color(c.danger.fg))
+        .child(icon(&theme_icons::CIRCLE_EXCLAMATION, 22.0).color(c.danger.fg))
         .child(
             text(title.to_string())
                 .font(TextStyle::new(17.0, 620.0).lh(24.0))
@@ -1949,9 +1953,9 @@ pub fn popout_view(s: &App, cx: &mut Cx<App>) -> El {
         .group_opacity(if full { 0.5 } else { 1.0 }, 1.0)
         .child(
             IconButton::new(if full {
-                &oc::COLLAPSE
+                &theme_icons::COLLAPSE
             } else {
-                &oc::OUTLINE_MAXIMIZE
+                &theme_icons::OUTLINE_MAXIMIZE
             })
             .label(full_label.to_string())
             .variant(IconButtonVariant::GhostMuted)
@@ -2094,11 +2098,11 @@ const SETTINGS_INDEX: &[SettingEntry] = &[
 
 fn settings_icon(page: SettingsPage) -> &'static Icon {
     match page {
-        SettingsPage::General => &oc::SLIDERS,
-        SettingsPage::Appearance => &oc::APPEARANCE,
-        SettingsPage::Layout => &oc::LAYOUT_LEFT,
-        SettingsPage::Shortcuts => &oc::KEYBOARD,
-        SettingsPage::About => &oc::INFO,
+        SettingsPage::General => &theme_icons::SLIDERS,
+        SettingsPage::Appearance => &theme_icons::APPEARANCE,
+        SettingsPage::Layout => &theme_icons::LAYOUT_LEFT,
+        SettingsPage::Shortcuts => &theme_icons::KEYBOARD,
+        SettingsPage::About => &theme_icons::INFO,
     }
 }
 
@@ -2124,11 +2128,11 @@ fn settings_view(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
         .focusable(true)
         .focus_ring(2.0, 1.0, c.border_focus)
         .on_press(|s: &mut App| s.close_settings())
-        .child(icon(&oc::ARROW_LEFT, 16.0).color(c.icon_muted))
+        .child(icon(&theme_icons::ARROW_LEFT, 16.0).color(c.icon_muted))
         .child(text("Back to app").font(SET_UI).color(c.text_muted));
     let search = TextInput::new(&s.settings_search)
         .placeholder("Search")
-        .leading_icon(&oc::MAGNIFYING_GLASS)
+        .leading_icon(&theme_icons::MAGNIFYING_GLASS)
         .plain()
         .width(None)
         .height(28.0)
@@ -2875,7 +2879,7 @@ fn settings_about(s: &App, k: &Kit) -> El {
             k,
             "about-source",
             "Source",
-            "github.com/tayvarn/framyne",
+            "github.com/Tayvarn/Framyne",
             value_text(k, "GitHub"),
         ),
     ];
@@ -4258,7 +4262,7 @@ mod tests {
         a.open_settings(SettingsPage::About);
         a.update = UpdateStatus::Available {
             latest: "99.0.0".into(),
-            url: "https://github.com/tayvarn/framyne/releases/tag/v99.0.0".into(),
+            url: "https://github.com/Tayvarn/Framyne/releases/tag/v99.0.0".into(),
         };
         let rt = runtime(a);
         assert!(rt.find("about-download-update").is_some());
@@ -4307,7 +4311,7 @@ mod tests {
         assert!(
             rt.elements()
                 .iter()
-                .any(|e| e.text.as_deref() == Some("github.com/tayvarn/framyne")),
+                .any(|e| e.text.as_deref() == Some("github.com/Tayvarn/Framyne")),
             "About source points at the Tayvarn repository"
         );
     }

@@ -4,6 +4,8 @@
 
 Framyne is a Tayvarn product. The sidebar footer reads "Made by Tayvarn" beside the version, and the About page lists Tayvarn as the maker.
 
+Always write the product name as **Framyne** — capital F, lowercase `ramyne` — in prose, headings, UI copy, documentation and links (`github.com/Tayvarn/Framyne`). Lowercase `framyne` is reserved for the executable, crate name, config file and paths, identifiers and bundle names where the platform requires it.
+
 Framyne's identity is quiet and engineered: Framyne blue, deep blue, Night, Slate and white; hairline borders; Outfit typography; and an open window frame with a cursor arrow. The app keeps its quiet dark grey and light interface themes and uses Framyne blue only as a small accent — the mark on light grounds, primary buttons, links and focus rings. Brand assets such as the mark, app icons and wordmark keep their own brand colours regardless of the interface theme. See [DESIGN.md](DESIGN.md) for the interface reference.
 
 ## Logo
@@ -49,7 +51,7 @@ The application interface keeps its quiet **dark grey** and **light** token sets
 - **Interface:** Outfit, the variable family (weight 100–900), for headings, labels, body text, fields, buttons and technical values.
 - **Wordmark:** title-case `Framyne`, set in Outfit Medium (500) with −0.025em tracking and converted to outlines in `branding/wordmark-*.svg`. Do not retype it in another face.
 
-Outfit is bundled in `assets/fonts/Outfit.ttf` and registered by the app, so no system installation or download is needed. It is licensed under the SIL Open Font License 1.1 (`assets/fonts/Outfit-OFL.txt`). The theme's Inter and IBM Plex Mono fonts remain bundled only as symbol fallbacks.
+Outfit is bundled in `assets/fonts/Outfit.ttf` and registered by the app, so no system installation or download is needed. It is licensed under the SIL Open Font License 1.1 (`assets/fonts/Outfit-OFL.txt`). The theme's Inter and IBM Plex Mono fonts remain bundled only as symbol fallbacks; their license texts are in `licenses/`, and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) lists all bundled third-party components.
 
 | Role | Face | Size |
 | --- | --- | --- |
