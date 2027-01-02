@@ -74,6 +74,12 @@ The VNC integration tests start real TigerVNC servers in Docker. `scripts/render
 
 ## Usage
 
+Connect straight from the command line with one or more VNC URLs (each opens a session):
+
+```sh
+framyne vnc://192.168.1.20:5900
+```
+
 1. Enter an address such as `vnc://192.168.1.20:5900` and press Enter or click **Connect**.
 2. Optionally add a name and password, and enable **Save connection** to keep it in the sidebar.
 3. If the server requires a password, enter it on the **Password required** screen. Enable **Remember password** to save it in your system keychain.
@@ -105,4 +111,4 @@ Settings, saved connections and history are stored in `framyne.json`:
 
 ## License
 
-[MIT](LICENSE) © 2027 Fraser Griffiths. Framyne is a Tayvarn product. The interface bundles Outfit, Inter and IBM Plex Mono under the SIL Open Font License 1.1; see [docs/BRANDING.md](docs/BRANDING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for all bundled third-party components.
+[MIT](LICENSE) © 2027 Fraser Griffiths. Framyne is a Tayvarn product. The interface bundles Outfit with Inter as a symbol fallback under the SIL Open Font License 1.1; see [docs/BRANDING.md](docs/BRANDING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for all bundled third-party components.

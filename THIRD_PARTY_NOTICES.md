@@ -6,7 +6,6 @@ Framyne is distributed under the MIT License; see [LICENSE](LICENSE). The applic
 
 - **Outfit** — SIL Open Font License 1.1. Copyright 2021 The Outfit Project Authors. See [assets/fonts/Outfit-OFL.txt](assets/fonts/Outfit-OFL.txt).
 - **Inter** — SIL Open Font License 1.1. Copyright (c) 2016 The Inter Project Authors. See [licenses/Inter-OFL.txt](licenses/Inter-OFL.txt).
-- **IBM Plex Mono** — SIL Open Font License 1.1. Copyright (c) 2017 IBM Corp. See [licenses/IBMPlexMono-OFL.txt](licenses/IBMPlexMono-OFL.txt).
 
 ## Rune
 

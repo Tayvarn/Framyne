@@ -102,6 +102,64 @@ impl PixelFormat {
     }
 }
 
+#[cfg(target_arch = "x86_64")]
+fn is_x86_64_ssse3() -> bool {
+    use std::sync::atomic::{AtomicU8, Ordering};
+    static STATE: AtomicU8 = AtomicU8::new(0);
+    match STATE.load(Ordering::Relaxed) {
+        0 => {
+            let ok = std::is_x86_feature_detected!("ssse3");
+            STATE.store(if ok { 1 } else { 2 }, Ordering::Relaxed);
+            ok
+        }
+        1 => true,
+        _ => false,
+    }
+}
+
+/// Converts clipped BGRX rows to RGBA8 four pixels at a time with SSSE3 (`pshufb`).
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "ssse3")]
+#[allow(clippy::too_many_arguments)]
+unsafe fn convert_bgrx_ssse3(
+    src: &[u8],
+    src_stride: usize,
+    dst: &mut [u8],
+    dst_stride: usize,
+    dst_base: usize,
+    cw: usize,
+    ch: usize,
+    step: usize,
+) {
+    use core::arch::x86_64::*;
+    // BGRX -> RGBX byte order within each 16-byte group, then OR the opaque alpha byte.
+    let shuffle = _mm_setr_epi8(2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
+    let alpha = _mm_set1_epi32(0xFF00_0000u32 as i32);
+    unsafe {
+        for row in 0..ch {
+            let sp = src.as_ptr().add(row * src_stride);
+            let dp = dst.as_mut_ptr().add(dst_base + row * dst_stride);
+            let mut col = 0usize;
+            while col + 4 <= cw {
+                let v = _mm_loadu_si128(sp.add(col * step) as *const __m128i);
+                let shuffled = _mm_shuffle_epi8(v, shuffle);
+                let out = _mm_or_si128(shuffled, alpha);
+                _mm_storeu_si128(dp.add(col * 4) as *mut __m128i, out);
+                col += 4;
+            }
+            while col < cw {
+                let s = sp.add(col * step);
+                let d = dp.add(col * 4);
+                *d = *s.add(2);
+                *d.add(1) = *s.add(1);
+                *d.add(2) = *s;
+                *d.add(3) = 255;
+                col += 1;
+            }
+        }
+    }
+}
+
 fn read_pixel_value(pf: &PixelFormat, b: &[u8], at: usize) -> u32 {
     match pf.bpp {
         32 => {
@@ -145,6 +203,64 @@ pub fn rgba_at(pf: &PixelFormat, b: &[u8], at: usize) -> [u8; 4] {
         scale_channel(bl, pf.bmax),
         255,
     ]
+}
+
+/// Bounded dirty-region log shared between a session worker and the UI.
+///
+/// The worker records the rectangles each framebuffer update touched; the UI consumes them to
+/// patch the persistent [`rune::Pixels`] handle in place and upload only what changed. Once the
+/// log fills, or a full framebuffer change arrives, it collapses to a single `full` flag so an
+/// inactive or lagging window can never accumulate an unbounded list.
+#[derive(Debug, Clone, Default)]
+pub struct DirtyRects {
+    pub rects: Vec<[u32; 4]>,
+    pub full: bool,
+}
+
+impl DirtyRects {
+    const MAX_RECTS: usize = 64;
+
+    pub fn clear(&mut self) {
+        self.rects.clear();
+        self.full = false;
+    }
+
+    pub fn mark_full(&mut self) {
+        self.full = true;
+        self.rects.clear();
+    }
+
+    /// Records `(x, y, w, h)` clipped to a `fbw × fbh` framebuffer.
+    pub fn mark(&mut self, x: u16, y: u16, w: u16, h: u16, fbw: u16, fbh: u16) {
+        if self.full || fbw == 0 || fbh == 0 {
+            return;
+        }
+        if x >= fbw || y >= fbh || w == 0 || h == 0 {
+            return;
+        }
+        let cw = w.min(fbw - x) as u32;
+        let ch = h.min(fbh - y) as u32;
+        if x == 0 && y == 0 && cw == fbw as u32 && ch == fbh as u32 {
+            self.mark_full();
+            return;
+        }
+        let r = [x as u32, y as u32, cw, ch];
+        let contains = |outer: &[u32; 4], inner: &[u32; 4]| {
+            inner[0] >= outer[0]
+                && inner[1] >= outer[1]
+                && inner[0] + inner[2] <= outer[0] + outer[2]
+                && inner[1] + inner[3] <= outer[1] + outer[3]
+        };
+        if self.rects.iter().any(|o| contains(o, &r)) {
+            return;
+        }
+        self.rects.retain(|o| !contains(&r, o));
+        if self.rects.len() >= Self::MAX_RECTS {
+            self.mark_full();
+            return;
+        }
+        self.rects.push(r);
+    }
 }
 
 /// The client framebuffer. Pixels are RGBA8 in row-major order; alpha is always 255.
@@ -218,20 +334,60 @@ impl Framebuffer {
         let ch = (h as usize).min(fbh - y0);
         let fast_bgrx = pf.is_fast_bgrx();
         let fast_rgbx = pf.is_fast_rgbx_be();
-        for row in 0..ch {
-            let src_row = row * w as usize * step;
-            let dst_row = ((y0 + row) * fbw + x0) * 4;
-            if fast_bgrx || fast_rgbx {
-                let (ro, go, bo) = if fast_bgrx { (2, 1, 0) } else { (1, 2, 3) };
-                for col in 0..cw {
-                    let s = src_row + col * step;
-                    let d = dst_row + col * 4;
-                    self.pixels[d] = data[s + ro];
-                    self.pixels[d + 1] = data[s + go];
-                    self.pixels[d + 2] = data[s + bo];
-                    self.pixels[d + 3] = 255;
+        let src_stride = w as usize * step;
+        #[cfg(target_arch = "x86_64")]
+        if fast_bgrx && cw >= 16 && is_x86_64_ssse3() {
+            // SAFETY: detected SSSE3, slices are in bounds from the checks above and the
+            // function processes whole 16-byte groups plus a scalar tail per row.
+            unsafe {
+                convert_bgrx_ssse3(
+                    data,
+                    src_stride,
+                    &mut self.pixels,
+                    fbw * 4,
+                    y0 * fbw * 4 + x0 * 4,
+                    cw,
+                    ch,
+                    step,
+                );
+            }
+            return true;
+        }
+        if fast_bgrx || fast_rgbx {
+            for row in 0..ch {
+                let src_row = &data[row * src_stride..row * src_stride + cw * step];
+                let dst_row = ((y0 + row) * fbw + x0) * 4;
+                let dst = &mut self.pixels[dst_row..dst_row + cw * 4];
+                if fast_bgrx {
+                    for (s, d) in src_row
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .zip(dst.as_chunks_mut::<4>().0.iter_mut())
+                    {
+                        let v = u32::from_le_bytes(*s);
+                        *d = [
+                            ((v >> 16) & 0xFF) as u8,
+                            ((v >> 8) & 0xFF) as u8,
+                            (v & 0xFF) as u8,
+                            255,
+                        ];
+                    }
+                } else {
+                    for (s, d) in src_row
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .zip(dst.as_chunks_mut::<4>().0.iter_mut())
+                    {
+                        *d = [s[1], s[2], s[3], 255];
+                    }
                 }
-            } else {
+            }
+        } else {
+            for row in 0..ch {
+                let src_row = row * src_stride;
+                let dst_row = ((y0 + row) * fbw + x0) * 4;
                 for col in 0..cw {
                     let s = src_row + col * step;
                     let px = rgba_at(pf, data, s);
@@ -260,14 +416,21 @@ impl Framebuffer {
         if x0 == s_x && y0 == s_y {
             return true;
         }
-        let mut tmp = Vec::with_capacity(cw * ch * 4);
-        for row in 0..ch {
-            let src = ((s_y + row) * fbw + s_x) * 4;
-            tmp.extend_from_slice(&self.pixels[src..src + cw * 4]);
-        }
-        for row in 0..ch {
-            let dst = ((y0 + row) * fbw + x0) * 4;
-            self.pixels[dst..dst + cw * 4].copy_from_slice(&tmp[row * cw * 4..(row + 1) * cw * 4]);
+        let row_bytes = cw * 4;
+        // Copy rows in the direction that never overwrites a source row before it is read;
+        // `copy_within` handles horizontal overlap within each row with a memmove.
+        if y0 <= s_y {
+            for row in 0..ch {
+                let src = ((s_y + row) * fbw + s_x) * 4;
+                let dst = ((y0 + row) * fbw + x0) * 4;
+                self.pixels.copy_within(src..src + row_bytes, dst);
+            }
+        } else {
+            for row in (0..ch).rev() {
+                let src = ((s_y + row) * fbw + s_x) * 4;
+                let dst = ((y0 + row) * fbw + x0) * 4;
+                self.pixels.copy_within(src..src + row_bytes, dst);
+            }
         }
         true
     }
@@ -300,6 +463,27 @@ mod tests {
         assert_eq!(a, [0x11, 0x22, 0x33, 255]);
         let b = rgba_at(&pf, &data, 4);
         assert_eq!(b, [0x00, 0x00, 0xFF, 255]);
+    }
+
+    #[test]
+    fn framebuffer_applies_wide_bgrx_rows() {
+        let mut fb = Framebuffer::new(64, 3);
+        let mut data = vec![0u8; 64 * 3 * 4];
+        for y in 0..3 {
+            for x in 0..64 {
+                let at = (y * 64 + x) * 4;
+                data[at] = x as u8; // B
+                data[at + 1] = y as u8; // G
+                data[at + 2] = 200; // R
+                data[at + 3] = 0;
+            }
+        }
+        assert!(fb.apply_raw(&bgrx(), 0, 0, 64, 3, &data));
+        for y in 0..3 {
+            for x in 0..64 {
+                assert_eq!(fb.rgba(x as u16, y as u16), [200, y as u8, x as u8, 255]);
+            }
+        }
     }
 
     #[test]

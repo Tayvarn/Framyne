@@ -7,7 +7,6 @@
 
 use serde_json::Value;
 use std::process::{Command, Stdio};
-use std::time::Duration;
 
 /// The GitHub repository that publishes Framyne releases.
 pub const REPO: &str = "Tayvarn/Framyne";
@@ -88,32 +87,48 @@ pub fn parse_latest(body: &str) -> Result<Release, String> {
     Ok(Release { version: tag, url })
 }
 
-/// Asks GitHub for the latest published release.
+/// Asks GitHub for the latest published release using the system `curl` command, keeping the
+/// TLS stack out of Framyne's binary (the same helper-process approach used for credentials and
+/// opening links).
 pub fn fetch_latest() -> Result<Release, String> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(6))
-        .timeout(Duration::from_secs(12))
-        .build();
-    let response = agent
-        .get(LATEST_RELEASE_API)
-        .set("Accept", "application/vnd.github+json")
-        .set("User-Agent", &format!("Framyne/{}", current_version()))
-        .call()
-        .map_err(|e| match e {
-            ureq::Error::Status(404, _) => {
-                "No published release was found on GitHub for Framyne.".to_string()
-            }
-            ureq::Error::Status(code, _) => {
-                format!("GitHub returned an unexpected response ({code}).")
-            }
-            ureq::Error::Transport(_) => {
-                "Could not reach GitHub. Check your internet connection and try again.".to_string()
-            }
+    let user_agent = format!("Framyne/{}", current_version());
+    let output = Command::new("curl")
+        .args([
+            "-sS",
+            "-L",
+            "--connect-timeout",
+            "6",
+            "--max-time",
+            "12",
+            "--fail-with-body",
+            "-H",
+            "Accept: application/vnd.github+json",
+            "-H",
+            &format!("User-Agent: {user_agent}"),
+            "-w",
+            "\n%{http_code}",
+            LATEST_RELEASE_API,
+        ])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|_| {
+            "Could not check for updates: curl is not installed on this computer.".to_string()
         })?;
-    let body = response
-        .into_string()
-        .map_err(|_| "GitHub sent a reply Framyne could not read.".to_string())?;
-    parse_latest(&body)
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let (body, status) = stdout.rsplit_once('\n').unwrap_or((&stdout, ""));
+    if !output.status.success() && status.is_empty() {
+        return Err(
+            "Could not reach GitHub. Check your internet connection and try again.".to_string(),
+        );
+    }
+    match status.trim() {
+        "404" => Err("No published release was found on GitHub for Framyne.".to_string()),
+        "200" => parse_latest(body),
+        "" => {
+            Err("Could not reach GitHub. Check your internet connection and try again.".to_string())
+        }
+        code => Err(format!("GitHub returned an unexpected response ({code}).")),
+    }
 }
 
 /// Whether `url` is one of the HTTPS pages Framyne may open in the browser.

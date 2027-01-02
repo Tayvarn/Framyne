@@ -3,19 +3,29 @@
 use crate::credentials::{Vault, message as cred_message};
 use crate::keys::{NamedKey, keysym_char, keysym_named};
 use crate::paths;
-use crate::session::{FrameStore, SpawnArgs, WorkerCmd, WorkerEvent, spawn};
+use crate::screen::ScreenImage;
+use crate::session::{FrameStore, SpawnArgs, WorkerCmd, WorkerEvent, WorkerWake, spawn};
 use crate::star::{self, StarEvent};
 use crate::store::{Settings, Store, ZOOM_LEVELS, default_logo_color, normalize_logo_icon};
 use crate::timefmt;
 use crate::update;
 use crate::url;
-use rune::{ColorScheme, Key, Pixels, SharedWindowSpec, TextEdit, Tx, Waker, WindowHandle};
+use rune::{ColorScheme, Key, SharedWindowSpec, TextEdit, Tx, Waker, WindowHandle};
 use rune_kit::SelectState;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// VNC URLs parsed from the command line before the runtime starts, connected once the app's
+/// waker is installed.
+static CLI_URLS: OnceLock<Vec<String>> = OnceLock::new();
+
+/// Records the command-line connect URLs before `rune::run` starts.
+pub fn set_cli_urls(urls: Vec<String>) {
+    let _ = CLI_URLS.set(urls);
+}
 
 /// The form on the home screen.
 pub struct Form {
@@ -210,7 +220,8 @@ pub struct Session {
     pub frame: Arc<Mutex<FrameStore>>,
     pub stop: Arc<AtomicBool>,
     pub cmd: Option<Sender<WorkerCmd>>,
-    pub pixels: Option<Pixels>,
+    pub cmd_wake: Option<Arc<WorkerWake>>,
+    pub pixels: Option<ScreenImage>,
     pub pixels_gen: u64,
     pub prompt: TextEdit,
     pub prompt_error: String,
@@ -243,6 +254,10 @@ pub struct App {
     pub waker: Option<Waker>,
     ev_tx: Sender<(u64, WorkerEvent)>,
     ev_rx: Receiver<(u64, WorkerEvent)>,
+    cred_tx: Sender<(u64, Option<String>, bool)>,
+    cred_rx: Receiver<(u64, Option<String>, bool)>,
+    /// Command-line URLs waiting for the runtime waker before they start connecting.
+    pending_urls: Vec<String>,
     pub last_tick: f64,
     pub toast: Option<String>,
     pub toast_until: f64,
@@ -307,6 +322,7 @@ fn set_text(edit: &mut TextEdit, value: &str) {
 impl App {
     fn base(store_path: Option<PathBuf>, vault: Vault) -> App {
         let (ev_tx, ev_rx) = channel();
+        let (cred_tx, cred_rx) = channel();
         let (update_tx, update_rx) = channel();
         let (star_tx, star_rx) = channel();
         App {
@@ -321,6 +337,9 @@ impl App {
             waker: None,
             ev_tx,
             ev_rx,
+            cred_tx,
+            cred_rx,
+            pending_urls: Vec::new(),
             last_tick: -1.0,
             toast: None,
             toast_until: 0.0,
@@ -380,6 +399,9 @@ impl App {
         app.store = store;
         app.form.remember = app.store.settings.remember_default;
         app.form.save = app.store.settings.save_default;
+        if let Some(urls) = CLI_URLS.get() {
+            app.pending_urls = urls.clone();
+        }
         app
     }
 
@@ -390,6 +412,10 @@ impl App {
 
     pub fn set_waker(&mut self, waker: Waker) {
         self.waker = Some(waker);
+        let pending = std::mem::take(&mut self.pending_urls);
+        for url in pending {
+            self.connect_known(&url, "");
+        }
     }
 
     /// Starts a background check of GitHub Releases for the latest version.
@@ -489,18 +515,12 @@ impl App {
             }
         };
         let name = self.form.name.text.trim().to_string();
-        let mut pw = self.form.password.text.clone();
-        let mut remember = self.form.remember;
+        let pw = self.form.password.text.clone();
+        let remember = self.form.remember;
         if self.form.save {
             self.store
                 .save_connection(&name, &parsed.canonical, &parsed.display);
             self.persist();
-        }
-        if pw.is_empty()
-            && let Ok(Some(stored)) = self.vault.lookup(&parsed.canonical)
-        {
-            pw = stored;
-            remember = true;
         }
         let title = if !name.is_empty() {
             name
@@ -514,9 +534,11 @@ impl App {
         } else {
             Some(pw.clone())
         };
+        let account = parsed.canonical.clone();
+        let lookup = pw.is_empty();
         self.form.reset();
         self.apply_form_defaults();
-        self.start_session(SessionInit {
+        let id = self.start_session(SessionInit {
             host: parsed.host,
             port: parsed.port,
             url: parsed.canonical,
@@ -526,6 +548,9 @@ impl App {
             remember,
             initial_password: initial,
         });
+        if lookup {
+            self.spawn_vault_lookup(id, account, false);
+        }
     }
 
     /// Starts a new session, selects it and returns its id.
@@ -565,6 +590,7 @@ impl App {
             frame,
             stop,
             cmd: None,
+            cmd_wake: None,
         };
         self.sessions.push(session);
         self.active = Some(id);
@@ -669,7 +695,7 @@ impl App {
         let Some(s) = self.session_mut(id) else {
             return;
         };
-        let cmd = spawn(SpawnArgs {
+        let (cmd, wake) = spawn(SpawnArgs {
             id,
             host: s.host.clone(),
             port: s.port,
@@ -680,6 +706,7 @@ impl App {
             stop: s.stop.clone(),
         });
         s.cmd = Some(cmd);
+        s.cmd_wake = wake;
     }
 
     /// Reconnects a failed session with the details it already has.
@@ -795,25 +822,104 @@ impl App {
         let Ok(parsed) = url::parse(url_text) else {
             return;
         };
-        let stored = self.vault.lookup(&parsed.canonical).ok().flatten();
-        let remember = stored.is_some();
-        let pw = stored.clone().unwrap_or_default();
+        let account = parsed.canonical.clone();
         let title = if name.is_empty() {
             parsed.display.clone()
         } else {
             name.to_string()
         };
         self.toast = None;
-        self.start_session(SessionInit {
+        let id = self.start_session(SessionInit {
             host: parsed.host,
             port: parsed.port,
             url: parsed.canonical,
             display: parsed.display,
             title,
-            password: pw,
-            remember,
-            initial_password: stored,
+            password: String::new(),
+            remember: true,
+            initial_password: None,
         });
+        self.spawn_vault_lookup(id, account, true);
+    }
+
+    /// Looks up a saved password on a helper thread so a slow OS secret store never blocks the
+    /// UI or delays connecting to passwordless servers. When it lands, `poll` forwards it to the
+    /// session worker (or starts an authenticated reconnect if the server already asked).
+    fn spawn_vault_lookup(&self, id: u64, account: String, clear_remember: bool) {
+        let vault = self.vault.clone();
+        let tx = self.cred_tx.clone();
+        let waker = self.waker.clone();
+        let _ = std::thread::Builder::new()
+            .name("framyne-vault".into())
+            .spawn(move || {
+                let found = vault.lookup(&account).ok().flatten();
+                let _ = tx.send((id, found, clear_remember));
+                if let Some(wake) = &waker {
+                    wake();
+                }
+            });
+    }
+
+    pub fn drain_cred_results(&mut self) -> bool {
+        let mut changed = false;
+        while let Ok((id, found, clear_remember)) = self.cred_rx.try_recv() {
+            self.apply_cred_result(id, found, clear_remember);
+            changed = true;
+        }
+        changed
+    }
+
+    fn apply_cred_result(&mut self, id: u64, found: Option<String>, clear_remember: bool) {
+        let mut new_password_for_prompt: Option<String> = None;
+        let mut send_to_worker = false;
+        {
+            let Some(s) = self.session_mut(id) else {
+                return;
+            };
+            match found {
+                None => {
+                    if s.password.is_empty()
+                        && clear_remember
+                        && !matches!(s.status, Status::Connected { .. })
+                    {
+                        s.remember = false;
+                        s.prompt_remember = false;
+                    }
+                }
+                Some(pw) => {
+                    if !s.password.is_empty() || matches!(s.status, Status::Failed { .. }) {
+                        return;
+                    }
+                    s.password = pw.clone();
+                    s.remember = true;
+                    s.prompt_remember = true;
+                    match s.status {
+                        Status::NeedPassword { .. } => {
+                            s.status = Status::Connecting {
+                                stage: "Authenticating…".to_string(),
+                            };
+                            s.prompt_error.clear();
+                            set_text(&mut s.prompt, "");
+                            new_password_for_prompt = Some(pw);
+                        }
+                        Status::Connecting { .. } => {
+                            send_to_worker = true;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        if let Some(pw) = new_password_for_prompt {
+            self.spawn_worker(id, Some(pw));
+        } else if send_to_worker && let Some(s) = self.session(id) {
+            if let Some(tx) = &s.cmd {
+                let _ = tx.send(WorkerCmd::Password(s.password.clone()));
+            }
+            if let Some(w) = &s.cmd_wake {
+                w.wake();
+            }
+        }
     }
 
     pub fn remove_saved(&mut self, index: usize) {
@@ -1061,6 +1167,9 @@ impl App {
         if let Some(tx) = &s.cmd {
             let _ = tx.send(WorkerCmd::Disconnect);
         }
+        if let Some(w) = &s.cmd_wake {
+            w.wake();
+        }
         if let Some(handle) = &s.popout {
             handle.close();
         }
@@ -1152,14 +1261,24 @@ impl App {
     // ---- Remote input ----
 
     pub fn send_pointer(&mut self, id: u64, mask: u8, x: u16, y: u16) {
-        if let Some(tx) = self.session(id).and_then(|s| s.cmd.as_ref()) {
-            let _ = tx.send(WorkerCmd::Pointer { mask, x, y });
+        if let Some(s) = self.session(id) {
+            if let Some(tx) = &s.cmd {
+                let _ = tx.send(WorkerCmd::Pointer { mask, x, y });
+            }
+            if let Some(w) = &s.cmd_wake {
+                w.wake();
+            }
         }
     }
 
     pub fn send_key(&mut self, id: u64, keysym: u32, down: bool) {
-        if let Some(tx) = self.session(id).and_then(|s| s.cmd.as_ref()) {
-            let _ = tx.send(WorkerCmd::Key { keysym, down });
+        if let Some(s) = self.session(id) {
+            if let Some(tx) = &s.cmd {
+                let _ = tx.send(WorkerCmd::Key { keysym, down });
+            }
+            if let Some(w) = &s.cmd_wake {
+                w.wake();
+            }
         }
     }
 
@@ -1199,6 +1318,7 @@ impl App {
                     set_text(&mut s.prompt, "");
                     s.focus_prompt = true;
                     s.cmd = None;
+                    s.cmd_wake = None;
                     sides.push(Side::Unpop);
                 }
                 WorkerEvent::AuthFailed { message } => {
@@ -1212,6 +1332,7 @@ impl App {
                     set_text(&mut s.prompt, "");
                     s.focus_prompt = true;
                     s.cmd = None;
+                    s.cmd_wake = None;
                     sides.push(Side::Record {
                         url: s.url.clone(),
                         title: s.title.clone(),
@@ -1255,6 +1376,7 @@ impl App {
                         hint,
                     };
                     s.cmd = None;
+                    s.cmd_wake = None;
                     sides.push(Side::Record {
                         url: s.url.clone(),
                         title: s.title.clone(),
@@ -1273,6 +1395,7 @@ impl App {
                         hint,
                     };
                     s.cmd = None;
+                    s.cmd_wake = None;
                     sides.push(Side::Record {
                         url: s.url.clone(),
                         title: s.title.clone(),
@@ -1327,21 +1450,50 @@ impl App {
         let Some(s) = self.session_mut(id) else {
             return false;
         };
-        let (generation, w, h) = {
-            let f = s.frame.lock().unwrap();
-            (f.generation, f.fb.w, f.fb.h)
+        let frame = s.frame.clone();
+        let existing = s.pixels.clone();
+        let prev_gen = s.pixels_gen;
+        let (w, h) = {
+            let f = frame.lock().unwrap();
+            (f.fb.w, f.fb.h)
         };
         if w == 0 || h == 0 {
             return false;
         }
-        if s.pixels.is_some() && s.pixels_gen == generation {
-            return false;
-        }
-        let rgba = {
-            let f = s.frame.lock().unwrap();
-            f.fb.pixels.clone()
+        // Worker-managed tiled handles share their Pixels across clones and are patched in place
+        // by the worker; the UI only adopts the grid when it first appears or after a resize.
+        let worker_screen = {
+            let f = frame.lock().unwrap();
+            if f.screen.is_some() && existing.is_some() && prev_gen == f.generation {
+                return false;
+            }
+            f.screen.clone().map(|screen| (screen, f.generation))
         };
-        s.pixels = Some(Pixels::from_rgba(w as u32, h as u32, rgba));
+        if let Some((screen, generation)) = worker_screen {
+            let new_grid = existing
+                .as_ref()
+                .is_none_or(|cur| cur.width != screen.width || cur.height != screen.height);
+            let resized = s.fb_w != w || s.fb_h != h;
+            if new_grid {
+                s.pixels = Some(screen);
+            }
+            if resized {
+                s.fb_w = w;
+                s.fb_h = h;
+            }
+            s.pixels_gen = generation;
+            return new_grid || resized;
+        }
+        let (screen, generation) = {
+            let f = frame.lock().unwrap();
+            if existing.is_some() && prev_gen == f.generation {
+                return false;
+            }
+            (ScreenImage::from_rgba(w, h, &f.fb.pixels), f.generation)
+        };
+        s.pixels = Some(screen);
+        s.fb_w = w;
+        s.fb_h = h;
         s.pixels_gen = generation;
         true
     }
@@ -1349,6 +1501,9 @@ impl App {
     /// Drains worker events without a Rune runtime (used by the selftest mode).
     pub fn drain_events(&mut self) -> bool {
         let mut changed = false;
+        if self.drain_cred_results() {
+            changed = true;
+        }
         while let Ok((id, ev)) = self.ev_rx.try_recv() {
             self.on_worker_event(id, ev);
             changed = true;
@@ -1362,6 +1517,7 @@ impl App {
 
     /// Called at the start of every frame by the Rune runtime.
     pub fn poll(&mut self, t: f64, tx: &mut rune::Tx) -> bool {
+        crate::session::begin_frame_publish_guard();
         self.now = t;
         let mut changed = false;
         while let Ok(result) = self.update_rx.try_recv() {
@@ -1373,6 +1529,9 @@ impl App {
         if self.applied_scheme != Some(want_scheme) {
             self.applied_scheme = Some(want_scheme);
             tx.set_color_scheme(want_scheme);
+            changed = true;
+        }
+        if self.drain_cred_results() {
             changed = true;
         }
         while let Ok((id, ev)) = self.ev_rx.try_recv() {
@@ -1456,6 +1615,7 @@ impl App {
     /// while the main window is open its poll drives everything, and a pop-out left on its own
     /// (it keeps the app alive) keeps worker events and frames flowing through here.
     fn popout_poll(s: &mut App, t: f64, tx: &mut Tx) -> bool {
+        crate::session::begin_frame_publish_guard();
         s.now = t;
         let mut changed = false;
         // Each pop-out follows the colour scheme too, including changes made while it is open.
@@ -1471,6 +1631,9 @@ impl App {
             if stale {
                 tx.set_color_scheme(want_scheme);
             }
+        }
+        if s.drain_cred_results() {
+            changed = true;
         }
         while let Ok((id, ev)) = s.ev_rx.try_recv() {
             s.on_worker_event(id, ev);
@@ -1495,6 +1658,14 @@ impl App {
             changed = true;
         }
         changed
+    }
+}
+
+/// Frame-stage hook: when a frame's redraw scope ends, let waiting session workers publish
+/// pixels that arrived during the frame once the host finishes its settle step.
+pub fn after_frame_stage(e: &rune::FrameStageEvent) {
+    if e.stage() == rune::FrameStage::Redraw && e.boundary() == rune::StageBoundary::End {
+        crate::session::after_frame_global();
     }
 }
 
@@ -1556,6 +1727,7 @@ pub fn popout_spec(
     .color_scheme(scheme)
     .keep_app_alive()
     .poll(App::popout_poll)
+    .on_frame_stage(after_frame_stage)
     .on_close(on_popout_closed)
 }
 
@@ -1822,6 +1994,7 @@ impl App {
             frame,
             stop: Arc::new(AtomicBool::new(false)),
             cmd: None,
+            cmd_wake: None,
             pixels: None,
             pixels_gen: 0,
             prompt: TextEdit::new(""),
@@ -2109,6 +2282,12 @@ mod tests {
             .unwrap();
         set_text(&mut a.form.url, "vnc://vault.example:5900");
         a.submit_form();
+        // The lookup runs on a background thread so it never blocks the connect path.
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while a.sessions[0].password.is_empty() && std::time::Instant::now() < deadline {
+            a.drain_cred_results();
+            std::thread::sleep(Duration::from_millis(1));
+        }
         let s = &a.sessions[0];
         assert_eq!(s.password, "from-vault");
         assert!(s.remember);

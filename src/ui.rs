@@ -1926,16 +1926,36 @@ fn remote_screen(
     k: &Kit,
     id: u64,
     ratio: f32,
-    px: &rune::Pixels,
+    screen_image: &crate::screen::ScreenImage,
     key: &str,
     framed: bool,
     hide_local_cursor: bool,
 ) -> El {
     let c = &k.c;
+    // Each framebuffer tile is its own streaming Pixels handle, so a small remote update only
+    // dirties the screen tiles it overlaps instead of rehashing and repainting the whole surface.
+    let mut rows = col().w_full().h_full().gap(0.0);
+    for ty in 0..screen_image.rows {
+        let mut row_el = row().w_full().gap(0.0).shrink().min_h(0.0);
+        for tx in 0..screen_image.cols {
+            let (_, _, tw, _) = screen_image.tile_rect(tx, ty);
+            let tile = el()
+                .key(format!("{key}-tile-{tx}-{ty}"))
+                .h_full()
+                .grow(tw as f32)
+                .shrink()
+                .min_w(0.0)
+                .pixels(screen_image.tile(tx, ty))
+                .a11y_hidden();
+            row_el = row_el.child(tile);
+        }
+        let (_, _, _, row_h) = screen_image.tile_rect(0, ty);
+        rows = rows.child(row_el.grow(row_h as f32).shrink().min_h(0.0));
+    }
     let screen = el()
         .key(key.to_string())
         .aspect_fit(ratio)
-        .pixels(px)
+        .child(rows)
         .focusable(true)
         .focus_on_press()
         .on_key(move |s: &mut App, ev: &rune::KeyEvent, tx: &mut Tx| {
@@ -2005,6 +2025,7 @@ fn remote_screen(
     };
     if framed {
         screen
+            .clip_rounded(10.0)
             .radius(10.0)
             .border(1.0, c.border_base)
             .focus_ring(2.0, 2.0, c.border_focus)
