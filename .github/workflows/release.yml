@@ -161,7 +161,8 @@ jobs:
           VOLUME="Framyne ${VERSION} Installer"
           RW_DMG="dist/framyne-${VERSION}-macos-arm64-rw.dmg"
           RW_DMG_ABS="$PWD/$RW_DMG"
-          MOUNT_DIR="$PWD/dist/dmg-mount"
+          MOUNT_POINT=""
+          ATTACH_DEVICE=""
           hdiutil create -volname "$VOLUME" -srcfolder "$STAGE" -ov -format UDRW "$RW_DMG"
 
           dump_diag() {
@@ -182,23 +183,36 @@ jobs:
               echo "Detaching leftover ${dev} for ${RW_DMG}"
               hdiutil detach "$dev" -force || true
             done
-            hdiutil detach "$MOUNT_DIR" -force || true
-            diskutil unmount force "$MOUNT_DIR" || true
+            if [ -n "$MOUNT_POINT" ]; then
+              hdiutil detach "$MOUNT_POINT" -force || true
+              diskutil unmount force "$MOUNT_POINT" || true
+            fi
           }
 
           attach_image() {
-            rm -rf "$MOUNT_DIR"
-            mkdir -p "$MOUNT_DIR"
+            MOUNT_POINT=""
+            ATTACH_DEVICE=""
             local attempt output
             for attempt in 1 2 3; do
-              echo "Attaching ${RW_DMG} at ${MOUNT_DIR} (attempt ${attempt}/3)"
-              if output="$(hdiutil attach "$RW_DMG" -readwrite -noverify -noautoopen -mountpoint "$MOUNT_DIR" 2>&1)"; then
+              echo "Attaching ${RW_DMG} (attempt ${attempt}/3)"
+              if output="$(hdiutil attach "$RW_DMG" -readwrite -noverify -noautoopen 2>&1)"; then
                 printf '%s\n' "$output"
-                echo "Attached ${RW_DMG} at ${MOUNT_DIR}"
-                return 0
+                # Parse the mounted volume path and device from the attach table.
+                MOUNT_POINT="$(printf '%s\n' "$output" | awk -F '\t' '$3 ~ /^\/Volumes\// { print $3; exit }')"
+                ATTACH_DEVICE="$(printf '%s\n' "$output" | awk -F '\t' '$3 ~ /^\/Volumes\// { gsub(/[[:space:]]+$/, "", $1); print $1; exit }')"
+                if [ -z "$MOUNT_POINT" ]; then
+                  MOUNT_POINT="/Volumes/${VOLUME}"
+                fi
+                if [ -d "$MOUNT_POINT" ]; then
+                  echo "Attached ${RW_DMG} at ${MOUNT_POINT} (${ATTACH_DEVICE:-unknown device})"
+                  return 0
+                fi
+                echo "hdiutil attach reported success but mount point ${MOUNT_POINT} is missing"
+              else
+                printf '%s\n' "$output"
+                echo "hdiutil attach attempt ${attempt} failed"
               fi
-              printf '%s\n' "$output"
-              echo "hdiutil attach attempt ${attempt} failed; cleaning up before retry"
+              echo "Cleaning up before retry"
               dump_diag
               cleanup_attached_image
               sleep $((attempt * 2))
@@ -222,23 +236,23 @@ jobs:
             sleep 2
             local attempt
             for attempt in 1 2 3; do
-              if hdiutil detach "$MOUNT_DIR"; then
-                echo "Detached ${MOUNT_DIR}"
+              if hdiutil detach "$MOUNT_POINT"; then
+                echo "Detached ${MOUNT_POINT}"
                 return 0
               fi
               echo "hdiutil detach attempt ${attempt} failed; retrying"
               sleep $((attempt * 2))
             done
             echo "Escalating to hdiutil detach -force"
-            if hdiutil detach "$MOUNT_DIR" -force; then
-              echo "Detached ${MOUNT_DIR} with -force"
+            if hdiutil detach "$MOUNT_POINT" -force; then
+              echo "Detached ${MOUNT_POINT} with -force"
               return 0
             fi
             echo "Escalating to diskutil unmount force"
-            diskutil unmount force "$MOUNT_DIR" || true
+            diskutil unmount force "$MOUNT_POINT" || true
             for attempt in 1 2 3; do
-              if ! mount | grep -qF "$MOUNT_DIR"; then
-                echo "Detached ${MOUNT_DIR} with diskutil"
+              if ! mount | grep -qF "$MOUNT_POINT"; then
+                echo "Detached ${MOUNT_POINT} with diskutil"
                 return 0
               fi
               sleep 2
@@ -252,8 +266,10 @@ jobs:
             exit 1
           fi
 
-          sleep 1
-          if osascript <<APPLESCRIPT
+          sleep 2
+          layout_ok=0
+          for layout_attempt in 1 2 3; do
+            if osascript <<APPLESCRIPT
           tell application "Finder"
             tell disk "${VOLUME}"
               open
@@ -275,7 +291,14 @@ jobs:
             end tell
           end tell
           APPLESCRIPT
-          then
+            then
+              layout_ok=1
+              break
+            fi
+            echo "Finder layout script attempt ${layout_attempt} failed; retrying"
+            sleep 2
+          done
+          if [ "$layout_ok" -eq 1 ]; then
             sync
             sleep 1
           else
@@ -283,7 +306,7 @@ jobs:
           fi
 
           if ! detach_image; then
-            echo "::error::Failed to detach ${MOUNT_DIR}"
+            echo "::error::Failed to detach ${MOUNT_POINT}"
             dump_diag
             exit 1
           fi
