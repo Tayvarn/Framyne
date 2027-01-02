@@ -144,13 +144,15 @@ where
         .key(key)
 }
 
-fn status_mark(status: &Status, k: &Kit) -> El {
+/// Status glyph for sessions that still need a visual cue. Connected sessions rely on their
+/// title and header text, so they carry no extra dot.
+fn status_mark(status: &Status, k: &Kit) -> Option<El> {
     let c = &k.c;
     match status {
-        Status::Connected { .. } => dot(6.0, c.info.fg),
-        Status::Connecting { .. } => Spinner::new().size(12.0).color(c.icon_muted).build(k),
-        Status::NeedPassword { .. } => dot(6.0, c.warning.fg),
-        Status::Failed { .. } => icon(&theme_icons::CIRCLE_X, 13.0).color(c.danger.fg),
+        Status::Connected { .. } => None,
+        Status::Connecting { .. } => Some(Spinner::new().size(12.0).color(c.icon_muted).build(k)),
+        Status::NeedPassword { .. } => Some(dot(6.0, c.warning.fg)),
+        Status::Failed { .. } => Some(icon(&theme_icons::CIRCLE_X, 13.0).color(c.danger.fg)),
     }
 }
 
@@ -527,7 +529,9 @@ fn top_session_tab(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
                 .a11y_hidden(),
         );
     }
-    open_area = open_area.child(status_mark(&sess.status, k));
+    if let Some(mark) = status_mark(&sess.status, k) {
+        open_area = open_area.child(mark.key(format!("top-tab-status-{id}")));
+    }
     let close = icon_button(
         k,
         &format!("top-tab-close-{id}"),
@@ -777,7 +781,11 @@ fn session_sidebar_row(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
     } else {
         open_area
     };
-    let open_area = open_area.child(status_mark(&sess.status, k));
+    let open_area = if let Some(mark) = status_mark(&sess.status, k) {
+        open_area.child(mark.key(format!("session-status-{id}")))
+    } else {
+        open_area
+    };
     let close = icon_button(
         k,
         &format!("session-close-{id}"),
@@ -1784,7 +1792,7 @@ fn session_view(s: &App, k: &Kit, sess: &Session) -> El {
             |s| s.close_active(),
         )
     };
-    let header = row()
+    let mut header = row()
         .key("session-header")
         .w_full()
         .h(48.0)
@@ -1808,9 +1816,11 @@ fn session_view(s: &App, k: &Kit, sess: &Session) -> El {
                 .shrink()
                 .min_w(0.0),
         )
-        .child(el().grow(1.0))
-        .child(status_mark(&sess.status, k))
-        .child(text(status_text).font(k.ty.ui).color(c.text_muted));
+        .child(el().grow(1.0));
+    if let Some(mark) = status_mark(&sess.status, k) {
+        header = header.child(mark.key("session-header-status"));
+    }
+    let header = header.child(text(status_text).font(k.ty.ui).color(c.text_muted));
     let header = if sess.popped {
         header.child(popout_toggle(k, sess.id, true))
     } else if matches!(sess.status, Status::Connected { .. }) {
@@ -4609,6 +4619,75 @@ mod tests {
             (hovered.2 - hover.b).abs() < 1e-5,
             "hover blue: {hovered:?}"
         );
+    }
+
+    #[test]
+    fn connected_sessions_hide_the_status_dot_in_navigation_and_header() {
+        let mut a = demo();
+        let connected = a.push_demo_session(
+            "vnc://studio-mac.local:5900",
+            "Studio Mac",
+            Status::Connected { at: 5.0 },
+            false,
+        );
+        let connecting = a.push_demo_session(
+            "vnc://10.0.0.4:5901",
+            "Build box",
+            Status::Connecting {
+                stage: "Connecting".into(),
+            },
+            false,
+        );
+        a.select_session(connected);
+        let rt = runtime(a);
+        assert!(rt.find(&format!("session-status-{connected}")).is_none());
+        assert!(rt.find(&format!("session-status-{connecting}")).is_some());
+        assert!(rt.find("session-header-status").is_none());
+
+        // Top bar tabs hide the connected dot too, but keep the connecting spinner and keep
+        // the active tab highlight clear of its close button.
+        let mut a = demo();
+        let connected = a.push_demo_session(
+            "vnc://studio-mac.local:5900",
+            "Studio Mac",
+            Status::Connected { at: 5.0 },
+            false,
+        );
+        let connecting = a.push_demo_session(
+            "vnc://10.0.0.4:5901",
+            "Build box",
+            Status::Connecting {
+                stage: "Connecting".into(),
+            },
+            false,
+        );
+        a.select_session(connected);
+        a.store.settings.tab_layout = "topbar".into();
+        let rt = runtime(a);
+        assert!(rt.find(&format!("top-tab-status-{connected}")).is_none());
+        assert!(rt.find(&format!("top-tab-status-{connecting}")).is_some());
+        let kit = kit_for(&rt.state);
+        let open = element_effective_fill(&rt, &format!("top-tab-open-{connected}"))
+            .expect("selected tab surface");
+        let pressed = kit.c.pressed;
+        assert!(
+            (open.0 - pressed.r).abs() < 1e-5,
+            "selected tab red: {open:?}"
+        );
+        assert!(
+            (open.1 - pressed.g).abs() < 1e-5,
+            "selected tab green: {open:?}"
+        );
+        assert!(
+            (open.2 - pressed.b).abs() < 1e-5,
+            "selected tab blue: {open:?}"
+        );
+        assert_eq!(
+            element_effective_fill(&rt, &format!("top-tab-{connected}")),
+            None,
+            "tab wrapper stays clear"
+        );
+        assert!(rt.find(&format!("top-tab-close-{connected}")).is_some());
     }
 
     #[test]
