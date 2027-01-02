@@ -12,6 +12,7 @@ pub mod framebuffer;
 pub mod keys;
 pub mod paths;
 pub mod rfb;
+pub mod screen;
 pub mod session;
 pub mod star;
 pub mod store;

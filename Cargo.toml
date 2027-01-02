@@ -26,13 +26,13 @@ path = "src/main.rs"
 # Linux X11 backend and the macOS / Windows GPU backends, without the web, media,
 # PDF, spelling or devtools stacks the app never uses.
 rune = { git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c4d26620386d70ade7e6", default-features = false, features = [
+  "cpu-boot",
   "css-grid",
   "dx12-backend",
   "full-runtime",
   "icons",
   "json",
   "metal-backend",
-  "svg",
   "text-full",
   "uber-shaders",
   "virtual-list",
@@ -44,8 +44,9 @@ rune-kit = { git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab
 framyne-theme = { package = "rune-theme-opencode", git = "https://github.com/anomalyco/rune", rev = "9dd8c2d3a4f977eab220c4d26620386d70ade7e6", features = ["slim-web-icons"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# HTTPS client for the GitHub release update check on Settings → About (rustls, no system TLS).
-ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [profile.dev]
 opt-level = 1

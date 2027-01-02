@@ -17,13 +17,11 @@ pub const TAYVARN_BLACK: u32 = 0x0A0A0A;
 /// Outfit variable (100–900), the interface and wordmark typeface.
 static OUTFIT: &[u8] = include_bytes!("../assets/fonts/Outfit.ttf");
 
-/// Outfit, with the theme's Inter and IBM Plex Mono kept as symbol fallback.
-pub static FONTS: &[&[u8]] = &[
-    OUTFIT,
-    framyne_theme::FONTS[0],
-    framyne_theme::FONTS[1],
-    framyne_theme::FONTS[2],
-];
+/// Inter variable, kept as the symbol/script fallback (for example `⌘`).
+static INTER: &[u8] = include_bytes!("../assets/fonts/InterVariable.ttf");
+
+/// Outfit with Inter as the fallback face.
+pub static FONTS: &[&[u8]] = &[OUTFIT, INTER];
 
 /// `AppSpec::families`: the sans and mono slots both use Outfit.
 pub const FAMILIES: (&str, &str) = ("Outfit", "Outfit");

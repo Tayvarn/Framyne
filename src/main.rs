@@ -202,7 +202,27 @@ fn main() {
     if args.iter().any(|a| a.starts_with("--selftest-connect=")) {
         std::process::exit(selftest(&args));
     }
-    rune::run(rune::AppSpec::<App> {
+    if args.iter().any(|a| a == "-h" || a == "--help") {
+        eprintln!(
+            "Framyne — a fast, minimal VNC client\n\nUsage:\n  framyne [vnc://host[:port] ...]\n\nEach VNC URL opens a session on launch; without one the home screen opens."
+        );
+        return;
+    }
+    let mut urls = Vec::new();
+    for arg in &args {
+        if arg.starts_with('-') {
+            continue;
+        }
+        if arg.to_ascii_lowercase().starts_with("vnc://") {
+            if let Err(e) = url::parse(arg) {
+                eprintln!("framyne: invalid VNC address {arg}: {}", e.message());
+                std::process::exit(2);
+            }
+            urls.push(arg.clone());
+        }
+    }
+    framyne::app::set_cli_urls(urls);
+    let app = rune::App::new(rune::AppSpec::<App> {
         title: "Framyne".into(),
         size: (1180.0, 760.0),
         min_size: Some((900.0, 600.0)),
@@ -234,5 +254,7 @@ fn main() {
         setup: Some(|s: &mut App, waker| s.set_waker(waker)),
         poll: Some(|s: &mut App, t: f64, tx: &mut rune::Tx| s.poll(t, tx)),
         on_key: Some(framyne::ui::global_key),
-    });
+    })
+    .on_frame_stage(framyne::app::after_frame_stage);
+    app.run();
 }

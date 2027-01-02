@@ -6,7 +6,7 @@
 //! and the session worker connects it to a TCP stream.
 
 use crate::des;
-use crate::framebuffer::{Framebuffer, PixelFormat};
+use crate::framebuffer::{DirtyRects, Framebuffer, PixelFormat};
 
 const SEC_NONE: u8 = 1;
 const SEC_VNC_AUTH: u8 = 2;
@@ -669,6 +669,182 @@ impl RfbClient {
             }
         }
         events
+    }
+
+    /// Like [`Self::drive`], but applies `RawRect`, `CopyRect` and `Resize` directly to `fb`
+    /// while recording touched regions in `dirty`, avoiding the per-rectangle pixel copy that
+    /// the public `Event` stream needs. Returns the non-pixel events and whether pixels changed.
+    pub fn drive_apply(
+        &mut self,
+        fb: &mut Framebuffer,
+        dirty: &mut DirtyRects,
+    ) -> (Vec<Event>, bool) {
+        let mut events = Vec::new();
+        let mut changed = false;
+        loop {
+            let progressed = if self.stage == Stage::Normal {
+                self.normal_step_apply(&mut events, fb, dirty, &mut changed)
+            } else {
+                self.step(&mut events)
+            };
+            self.compact();
+            if !progressed {
+                break;
+            }
+        }
+        (events, changed)
+    }
+
+    fn normal_step_apply(
+        &mut self,
+        events: &mut Vec<Event>,
+        fb: &mut Framebuffer,
+        dirty: &mut DirtyRects,
+        changed: &mut bool,
+    ) -> bool {
+        if self.in_update_left > 0 {
+            return self.update_step_apply(events, fb, dirty, changed);
+        }
+        if self.avail() < 1 {
+            return false;
+        }
+        let t = self.rx[self.pos];
+        if t == 0 {
+            if self.avail() < 4 {
+                return false;
+            }
+            let n = self.be16(self.pos + 2) as u32;
+            self.pos += 4;
+            self.in_update_left = n;
+            self.update_step_apply(events, fb, dirty, changed)
+        } else if t == 1 {
+            if self.avail() < 6 {
+                return false;
+            }
+            let n = self.be16(self.pos + 4) as usize;
+            let total = 6 + n * 6;
+            if self.avail() < total {
+                return false;
+            }
+            self.pos += total;
+            true
+        } else if t == 2 {
+            self.pos += 1;
+            events.push(Event::Bell);
+            true
+        } else if t == 3 {
+            if self.avail() < 8 {
+                return false;
+            }
+            let n = self.be32(self.pos + 4) as u64;
+            if n > MAX_CLIPBOARD {
+                self.pos += 8;
+                self.fail_with("The server sent an oversized clipboard payload.", events);
+                return true;
+            }
+            let n = n as usize;
+            if self.avail() < 8 + n {
+                return false;
+            }
+            let text = Self::bytes_to_text(&self.rx[self.pos + 8..self.pos + 8 + n]);
+            self.pos += 8 + n;
+            events.push(Event::Clipboard { text });
+            true
+        } else {
+            let msg = format!("The server sent an unrecognised message (type {t}).");
+            self.fail_with(msg, events);
+            true
+        }
+    }
+
+    fn update_step_apply(
+        &mut self,
+        events: &mut Vec<Event>,
+        fb: &mut Framebuffer,
+        dirty: &mut DirtyRects,
+        changed: &mut bool,
+    ) -> bool {
+        let mut progressed = false;
+        while self.in_update_left != 0 {
+            if self.avail() < 12 {
+                break;
+            }
+            let p = self.pos;
+            let x = self.be16(p);
+            let y = self.be16(p + 2);
+            let w = self.be16(p + 4);
+            let h = self.be16(p + 6);
+            let enc = self.be32(p + 8) as i32;
+            if enc == ENC_RAW {
+                let total = w as u64 * h as u64 * self.pf.bytes_per_pixel();
+                if total > MAX_RECT_BYTES {
+                    self.fail_with(
+                        "The server announced a framebuffer rectangle that is too large.",
+                        events,
+                    );
+                    return true;
+                }
+                let total = total as usize;
+                if self.avail() < 12 + total {
+                    break;
+                }
+                let src = p + 12;
+                if fb.apply_raw(&self.pf, x, y, w, h, &self.rx[src..src + total]) {
+                    dirty.mark(x, y, w, h, fb.w, fb.h);
+                    *changed = true;
+                }
+                self.pos += 12 + total;
+                self.in_update_left -= 1;
+                progressed = true;
+            } else if enc == ENC_COPY_RECT {
+                if self.avail() < 16 {
+                    break;
+                }
+                let sx = self.be16(p + 12);
+                let sy = self.be16(p + 14);
+                self.pos += 16;
+                self.in_update_left -= 1;
+                if fb.apply_copy(x, y, w, h, sx, sy) {
+                    dirty.mark(x, y, w, h, fb.w, fb.h);
+                    *changed = true;
+                }
+                progressed = true;
+            } else if enc == ENC_DESKTOP_SIZE {
+                self.pos += 12;
+                self.in_update_left -= 1;
+                self.need_full_request = true;
+                progressed = true;
+                self.width = w;
+                self.height = h;
+                fb.resize(w, h);
+                dirty.mark_full();
+                *changed = true;
+                events.push(Event::Resize {
+                    width: w,
+                    height: h,
+                });
+            } else if enc == ENC_LAST_RECT {
+                self.pos += 12;
+                self.in_update_left = 0;
+                progressed = true;
+            } else {
+                let msg = format!("The server used unsupported encoding {enc}.");
+                self.fail_with(msg, events);
+                return true;
+            }
+        }
+        if self.in_update_left == 0 {
+            if self.need_full_request {
+                self.need_full_request = false;
+                let (w, h) = (self.width, self.height);
+                self.request_update(false, 0, 0, w, h);
+            } else {
+                let (w, h) = (self.width, self.height);
+                self.request_update(true, 0, 0, w, h);
+            }
+            progressed = true;
+        }
+        progressed
     }
 }
 
