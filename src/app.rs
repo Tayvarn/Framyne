@@ -261,8 +261,6 @@ pub struct App {
     pub recent_hover: Option<usize>,
     /// Queue keyboard focus onto the address field on the next poll.
     pub focus_home: bool,
-    /// Whether the sidebar is expanded.
-    pub sidebar_open: bool,
     /// Filter text for the recent-connections list on the home page.
     pub home_search: TextEdit,
     /// Index of the saved connection whose three-dot menu is open, if any.
@@ -335,7 +333,6 @@ impl App {
             saved_hover: None,
             recent_hover: None,
             focus_home: true,
-            sidebar_open: true,
             home_search: TextEdit::new(""),
             saved_menu: None,
             rename: None,
@@ -381,7 +378,6 @@ impl App {
         let mut app = App::base(Some(path), Vault::platform());
         app.star_gh_enabled = true;
         app.store = store;
-        app.sidebar_open = app.store.settings.sidebar_open;
         app.form.remember = app.store.settings.remember_default;
         app.form.save = app.store.settings.save_default;
         app
@@ -994,16 +990,6 @@ impl App {
             || self.select_zoom.is_open()
             || self.select_motion.is_open()
             || self.select_side.is_open()
-    }
-
-    /// Collapses or expands the sidebar, remembering the choice in Settings.
-    pub fn set_sidebar_open(&mut self, open: bool) {
-        self.sidebar_open = open;
-        self.store.settings.sidebar_open = open;
-        if !open {
-            self.saved_menu = None;
-        }
-        self.persist();
     }
 
     /// Applies the Settings defaults to the connect form's switches.
@@ -1934,10 +1920,6 @@ pub fn demo_scene(name: &str, a: &mut App) {
             a.store.settings.color_scheme = "light".into();
             a.open_settings(SettingsPage::Appearance);
         }
-        "collapsed" => {
-            *a = demo_app();
-            a.sidebar_open = false;
-        }
         "right" => {
             *a = demo_app();
             a.store.settings.sidebar_side = "right".into();
@@ -2473,9 +2455,6 @@ mod tests {
         assert_eq!(a.settings_page, SettingsPage::Appearance);
         a.close_settings();
         assert!(!a.settings_open);
-        a.set_sidebar_open(false);
-        assert!(!a.sidebar_open);
-        assert!(!a.store.settings.sidebar_open);
         // Connecting from saved leaves Settings and selects the session.
         a.open_settings(SettingsPage::About);
         a.connect_saved(0);

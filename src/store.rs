@@ -73,8 +73,6 @@ pub struct Settings {
     pub zoom: u16,
     /// Use thinner grayscale text smoothing instead of the macOS CoreText default.
     pub font_smoothing: bool,
-    /// Start with the sidebar expanded. Toggling the sidebar updates this.
-    pub sidebar_open: bool,
     /// `"left"` or `"right"`.
     pub sidebar_side: String,
     /// How open sessions are shown: `"sidebar"` lists them beside the panel, `"topbar"`
@@ -111,7 +109,6 @@ impl Default for Settings {
             color_scheme: "dark".to_string(),
             zoom: 100,
             font_smoothing: true,
-            sidebar_open: true,
             sidebar_side: "left".to_string(),
             tab_layout: "sidebar".to_string(),
             compact_rows: false,
@@ -123,7 +120,7 @@ impl Default for Settings {
             save_default: false,
             reduce_motion: "system".to_string(),
             auto_reconnect: false,
-            hide_local_cursor: false,
+            hide_local_cursor: true,
         }
     }
 }
@@ -575,7 +572,6 @@ mod tests {
         s.settings.color_scheme = "light".into();
         s.settings.zoom = 120;
         s.settings.font_smoothing = false;
-        s.settings.sidebar_open = false;
         s.settings.sidebar_side = "right".into();
         s.settings.tab_layout = "topbar".into();
         s.settings.compact_rows = true;
@@ -587,7 +583,7 @@ mod tests {
         s.settings.save_default = true;
         s.settings.reduce_motion = "on".into();
         s.settings.auto_reconnect = true;
-        s.settings.hide_local_cursor = true;
+        s.settings.hide_local_cursor = false;
         let back = Store::decode_or_new(&s.encode());
         assert_eq!(back.settings, s.settings);
         // An older file with only the removed theme setting gets defaults for everything new.
@@ -603,10 +599,15 @@ mod tests {
         assert!(parsed.settings.compact_show_avatars);
         assert!(parsed.settings.compact_show_details);
         assert!(parsed.settings.blur_recent_addresses);
-        assert!(parsed.settings.sidebar_open);
         assert_eq!(parsed.settings.sidebar_side, "left");
         assert_eq!(parsed.settings.tab_layout, "sidebar");
         assert_eq!(parsed.settings.color_scheme, "dark");
+        // Older files that saved a collapsed sidebar load cleanly with the sidebar always shown.
+        let legacy_collapsed = r#"{"version":1,"settings":{"sidebar_open":false}}"#;
+        assert_eq!(
+            Store::decode_or_new(legacy_collapsed).settings,
+            Settings::default()
+        );
     }
 
     #[test]
