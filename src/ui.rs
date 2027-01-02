@@ -29,11 +29,11 @@ const SIDEBAR_PAD: f32 = 12.0;
 /// Vertical clearance kept below overlaid window controls (macOS traffic lights, caption
 /// buttons) in window points: their 4 pt safe zone plus a little air.
 const WINDOW_CONTROL_CLEARANCE: f32 = 26.0;
-/// The taller of the sidebar header's children (the brand mark and wordmark).
+/// The sidebar header's brand lockup height (the mark and wordmark).
 const SIDEBAR_HEADER_CONTROL: f32 = 22.0;
 /// Gap between overlaid leading window controls and the sidebar brand lockup.
 const CONTROLS_BRAND_GAP: f32 = 8.0;
-/// The widest leading control cluster that leaves room for the brand and toggle on one row.
+/// The widest leading control cluster that leaves room for the brand on one row.
 const MAX_INLINE_CONTROLS: f32 = 84.0;
 
 /// Where the sidebar header sits relative to overlaid window controls: at the top of the
@@ -244,9 +244,9 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let side_right = s.store.settings.sidebar_side == "right";
     // macOS draws its traffic lights over the top-left of the content (and some Linux
     // compositors draw caption buttons over a corner); clear only the corner beneath them so
-    // the brand, sidebar toggle and show-sidebar button stay off the controls without an empty
-    // band across the whole top of the app. A revealed full-screen menu bar (`chrome.top`)
-    // still spans the full width. Zero with a native frame and in normal full screen.
+    // the brand stays off the controls without an empty band across the whole top of the app.
+    // A revealed full-screen menu bar (`chrome.top`) still spans the full width. Zero with a
+    // native frame and in normal full screen.
     let chrome = cx.chrome_insets();
     let controls_over_content = cx.titlebar_inset() > 0.0
         || (chrome.height == 0.0 && (chrome.leading > 0.0 || chrome.trailing > 0.0));
