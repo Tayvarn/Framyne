@@ -895,7 +895,7 @@ fn saved_sidebar_row(
         .on_select(move |s: &mut App| s.open_rename(index));
     let edit_item = MenuItem::new("Edit")
         .key(format!("saved-menu-edit-{index}"))
-        .icon(&theme_icons::EDIT)
+        .icon(&theme_icons::PHOTO)
         .on_select(move |s: &mut App| s.open_edit_logo(index));
     let delete_item = MenuItem::new("Delete")
         .key(format!("saved-menu-delete-{index}"))
