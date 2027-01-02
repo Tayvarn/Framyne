@@ -31,22 +31,8 @@ const SIDEBAR_PAD: f32 = 12.0;
 const WINDOW_CONTROL_CLEARANCE: f32 = 26.0;
 /// The sidebar header's brand lockup height (the mark and wordmark).
 const SIDEBAR_HEADER_CONTROL: f32 = 22.0;
-/// Gap between overlaid leading window controls and the sidebar brand lockup.
+/// Gap between overlaid window controls and the top bar or nav content beside them.
 const CONTROLS_BRAND_GAP: f32 = 8.0;
-/// The widest leading control cluster that leaves room for the brand on one row.
-const MAX_INLINE_CONTROLS: f32 = 84.0;
-
-/// Where the sidebar header sits relative to overlaid window controls: at the top of the
-/// sidebar, or sharing the titlebar band with leading controls that would otherwise push it
-/// down.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum HeaderChrome {
-    #[default]
-    Below,
-    /// Overlaid controls occupy `leading` points from the window's left edge.
-    Beside(f32),
-}
-
 /// The home icon: a compact two-by-two grid.
 static HOME_ICON: Icon = Icon {
     name: "home-grid",
@@ -276,22 +262,10 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     } else {
         0.0
     };
-    // On the leading sidebar, share the titlebar row with the controls when there is room so
-    // the brand sits beside the traffic lights instead of stacking beneath them. Narrow or
-    // trailing control clusters keep the header below them instead.
     let leading_controls = if controls_left {
         (chrome.leading.max(cx.titlebar_inset()) / zoom).max(0.0)
     } else {
         0.0
-    };
-    let header_chrome = if sidebar_on_left
-        && controls_clear > 0.0
-        && leading_controls > 0.0
-        && leading_controls <= MAX_INLINE_CONTROLS
-    {
-        HeaderChrome::Beside(leading_controls)
-    } else {
-        HeaderChrome::Below
     };
 
     let panel = main_panel(s, k, &mut overlays, panel_clear, top_tabs);
@@ -317,7 +291,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             .child(panel)
     } else {
         let mut base = row().key("window").w_full().h_full().fill(c.bg_deep);
-        let side = sidebar(s, k, &mut overlays, sidebar_clear, header_chrome);
+        let side = sidebar(s, k, &mut overlays, sidebar_clear);
         if side_right {
             base = base.child(panel).child(side);
         } else {
@@ -873,7 +847,7 @@ fn saved_sidebar_row(
         .on_select(move |s: &mut App| s.open_rename(index));
     let edit_item = MenuItem::new("Edit")
         .key(format!("saved-menu-edit-{index}"))
-        .icon(&theme_icons::EDIT)
+        .icon(&theme_icons::PHOTO)
         .on_select(move |s: &mut App| s.open_edit_logo(index));
     let delete_item = MenuItem::new("Delete")
         .key(format!("saved-menu-delete-{index}"))
@@ -1074,38 +1048,24 @@ fn edit_logo_dialog(s: &App, k: &Kit, overlays: &mut Vec<El>) {
         .build(k, overlays);
 }
 
-fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32, chrome: HeaderChrome) -> El {
+fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
     let c = &k.c;
     let compact = s.store.settings.compact_rows;
-    // With leading controls beside it the header shares their 30 pt titlebar row instead of
-    // stacking below them. Otherwise keep the whole header row below overlaid window controls;
-    // the 22 pt brand is centred so it clears `top_clear`.
-    let beside = matches!(chrome, HeaderChrome::Beside(_));
-    let header_h: f32 = if beside {
-        if compact { 26.0 } else { 30.0 }
-    } else if compact {
-        30.0
-    } else {
-        36.0
-    };
+    // Keep the whole header row below overlaid window controls so the sidebar starts beneath
+    // them; the 22 pt brand is centred so it clears `top_clear`.
+    let header_h: f32 = if compact { 30.0 } else { 36.0 };
     let base_pt: f32 = if compact { 6.0 } else { 8.0 };
-    let pt = if beside {
-        0.0
-    } else if top_clear > 0.0 {
+    let pt = if top_clear > 0.0 {
         base_pt.max(top_clear + SIDEBAR_HEADER_CONTROL / 2.0 - header_h / 2.0)
     } else {
         base_pt
-    };
-    let header_pl = match chrome {
-        HeaderChrome::Beside(leading) => (leading + CONTROLS_BRAND_GAP - SIDEBAR_PAD).max(8.0),
-        HeaderChrome::Below => 8.0,
     };
 
     let header = row()
         .key("sidebar-header")
         .w_full()
         .h(header_h)
-        .pl(header_pl)
+        .pl(8.0)
         .pr(0.0)
         .center_y()
         .child(
@@ -1180,7 +1140,6 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32, chrome: Hea
         .pb(if compact { 8.0 } else { 12.0 })
         .gap(2.0)
         .child(header)
-        .child(el().h(if compact { 4.0 } else { 8.0 }))
         .child(nav_row(
             k,
             "home",
@@ -4091,21 +4050,27 @@ mod tests {
         let mut a = demo();
         a.open_settings(SettingsPage::General);
         let mut rt = runtime(a);
-        assert!(!rt.state.store.settings.hide_local_cursor);
-        click_key(&mut rt, "settings-hide-local-cursor");
         assert!(rt.state.store.settings.hide_local_cursor);
         click_key(&mut rt, "settings-hide-local-cursor");
         assert!(!rt.state.store.settings.hide_local_cursor);
+        click_key(&mut rt, "settings-hide-local-cursor");
+        assert!(rt.state.store.settings.hide_local_cursor);
 
-        // Off by default: the remote screen keeps the normal arrow cursor.
+        // On by default: the pointer is hidden over the remote screen.
         let mut rt = shared_runtime(connected_demo());
         rt.frame(0.0);
         let (x, y) = rt.find("screen").expect("remote screen");
         rt.pointer_move(x, y);
         rt.frame(1.0 / 60.0);
+        assert_eq!(rt.cursor(), Cursor::Hidden);
+
+        // Off: the remote screen keeps the normal arrow cursor.
+        rt.update(|s, _| s.update_settings(|st| st.hide_local_cursor = false));
+        rt.pointer_move(x + 8.0, y + 8.0);
+        rt.frame(1.0 / 60.0);
         assert_eq!(rt.cursor(), Cursor::Default);
 
-        // On: the pointer is hidden over the remote screen, but returns over the session chrome.
+        // Back on: hidden over the remote screen, but returns over the session chrome.
         rt.update(|s, _| s.update_settings(|st| st.hide_local_cursor = true));
         rt.pointer_move(x + 8.0, y + 8.0);
         rt.frame(1.0 / 60.0);
@@ -5494,29 +5459,40 @@ mod tests {
             panel_before[1],
             panel_after[1]
         );
-        // The brand shares the titlebar row beside the traffic lights instead of sitting below
-        // them: it moves right past the controls and up into the compact top row.
+        // The sidebar header moves down below the traffic lights instead of sharing their
+        // titlebar row, keeping the brand in the sidebar column directly above Home.
         assert!(
-            (header_after[1] - header_before[1] + 8.0).abs() < 0.5,
-            "sidebar header rises into the titlebar row: {} -> {}",
+            (header_after[1] - header_before[1] - 11.0).abs() < 0.5,
+            "sidebar header moves below the traffic lights: {} -> {}",
             header_before[1],
             header_after[1]
         );
         assert!(
-            brand_after[0] > 67.0 + 4.0,
-            "brand sits beside the traffic lights ending at x 67: {brand_after:?}"
+            brand_after[0] >= 20.0,
+            "brand stays in the sidebar column: {brand_after:?}"
         );
         assert!(
-            brand_after[1] < 10.0 && brand_after[1] + brand_after[3] <= 30.0,
-            "brand shares the top titlebar band: {brand_after:?}"
+            brand_after[1] > 24.0,
+            "brand clears the traffic lights at y 6..20: {brand_after:?}"
         );
         assert!(
-            brand_after[0] > brand_before[0] + 40.0,
-            "brand shifts right past the controls: {brand_before:?} -> {brand_after:?}"
+            (brand_after[0] - brand_before[0]).abs() < 0.5,
+            "brand does not shift sideways into the titlebar row: {} -> {}",
+            brand_before[0],
+            brand_after[0]
         );
         assert!(
             brand_after[3] >= 22.0,
             "brand header keeps its 22 pt lockup: {brand_after:?}"
+        );
+        let home_after = element_rect(&rt, "home");
+        assert!(
+            home_after[1] > brand_after[1] + brand_after[3],
+            "brand sits above Home: {brand_after:?} vs {home_after:?}"
+        );
+        assert!(
+            home_after[1] - (brand_after[1] + brand_after[3]) <= 16.0,
+            "brand sits right above Home: {brand_after:?} vs {home_after:?}"
         );
         // The sidebar cannot be collapsed; the toggle and floating restore control are gone.
         assert!(rt.find("close-sidebar").is_none());

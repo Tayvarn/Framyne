@@ -120,7 +120,7 @@ impl Default for Settings {
             save_default: false,
             reduce_motion: "system".to_string(),
             auto_reconnect: false,
-            hide_local_cursor: false,
+            hide_local_cursor: true,
         }
     }
 }
@@ -583,7 +583,7 @@ mod tests {
         s.settings.save_default = true;
         s.settings.reduce_motion = "on".into();
         s.settings.auto_reconnect = true;
-        s.settings.hide_local_cursor = true;
+        s.settings.hide_local_cursor = false;
         let back = Store::decode_or_new(&s.encode());
         assert_eq!(back.settings, s.settings);
         // An older file with only the removed theme setting gets defaults for everything new.
