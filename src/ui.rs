@@ -380,7 +380,10 @@ fn shortcut_action(s: &mut App, ev: &rune::KeyEvent) -> bool {
 // ---- Top bar tabs ----
 
 /// Height of the top bar that carries the brand, navigation and open session tabs.
-const TOP_BAR_H: f32 = 48.0;
+const TOP_BAR_H: f32 = 52.0;
+/// Height of the track that groups the open session tabs.
+const TOP_BAR_TRACK_H: f32 = 36.0;
+const TOP_BAR_TRACK_COMPACT_H: f32 = 32.0;
 
 fn top_nav_item<F>(
     k: &Kit,
@@ -399,11 +402,11 @@ where
         .key(key)
         .role("button")
         .label(label.to_string())
-        .h(32.0)
-        .px(10.0)
+        .h(30.0)
+        .px(9.0)
         .gap(6.0)
         .center_y()
-        .radius(6.0)
+        .radius(7.0)
         .fill(if pressed {
             c.pressed
         } else {
@@ -422,7 +425,7 @@ where
         .child(icon(glyph, 16.0).color(ink))
         .child(
             text(label.to_string())
-                .font(TextStyle::new(13.0, 440.0).lh(16.0))
+                .font(TextStyle::new(13.0, 460.0).lh(16.0))
                 .color(if pressed { c.text_base } else { c.text_muted }),
         )
 }
@@ -432,7 +435,7 @@ fn top_session_tab(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
     let id = sess.id;
     let logo = s.store.logo_for(&sess.title, &sess.url);
     let compact = s.store.settings.compact_rows;
-    let tab_h = if compact { 28.0 } else { 32.0 };
+    let tab_h = if compact { 26.0 } else { 30.0 };
     let avatar_size = if compact { 14.0 } else { 16.0 };
     let mut open_area = row()
         .key(format!("top-tab-open-{id}"))
@@ -449,6 +452,14 @@ fn top_session_tab(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
         } else {
             Color::TRANSPARENT
         })
+        .border(
+            1.0,
+            if selected {
+                c.border_muted
+            } else {
+                Color::TRANSPARENT
+            },
+        )
         .hover(if selected {
             Color::TRANSPARENT
         } else {
@@ -468,7 +479,7 @@ fn top_session_tab(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
             .font(if compact {
                 TextStyle::new(12.5, 440.0).lh(16.0)
             } else {
-                TextStyle::new(13.0, 440.0).lh(18.0)
+                TextStyle::new(13.0, 450.0).lh(18.0)
             })
             .color(if selected { c.text_base } else { c.text_muted })
             .max_w(150.0)
@@ -504,6 +515,12 @@ fn top_session_tab(s: &App, k: &Kit, sess: &Session, selected: bool) -> El {
 
 fn top_bar(s: &App, k: &Kit, _overlays: &mut Vec<El>, left_inset: f32, right_inset: f32) -> El {
     let c = &k.c;
+    let compact = s.store.settings.compact_rows;
+    let track_h = if compact {
+        TOP_BAR_TRACK_COMPACT_H
+    } else {
+        TOP_BAR_TRACK_H
+    };
     let brand = row()
         .key("brand")
         .gap(6.0)
@@ -515,30 +532,47 @@ fn top_bar(s: &App, k: &Kit, _overlays: &mut Vec<El>, left_inset: f32, right_ins
                 .font(TextStyle::new(18.0, 500.0).lh(22.0).tracking(-0.45))
                 .color(c.text_base),
         );
-    let mut tabs = row()
-        .key("top-bar-tabs")
-        .role("tablist")
-        .label("Open sessions")
-        .orientation(Orientation::Horizontal)
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .h_full()
-        .gap(4.0)
-        .center_y()
-        .scroll_x();
-    if s.sessions.is_empty() {
-        tabs = tabs.child(
-            text("No open sessions")
-                .font(k.ty.ui)
-                .color(c.text_faint)
-                .pl(6.0),
-        );
+    let tabs = if s.sessions.is_empty() {
+        row()
+            .key("top-bar-tabs")
+            .role("tablist")
+            .label("Open sessions")
+            .orientation(Orientation::Horizontal)
+            .grow(1.0)
+            .shrink()
+            .min_w(0.0)
+            .h(track_h)
+            .gap(6.0)
+            .radius(9.0)
+            .fill(c.bg_base)
+            .border(1.0, c.border_muted)
+            .clip_soft(9.0)
+            .center()
+            .child(icon(&theme_icons::TERMINAL, 14.0).color(c.icon_faint))
+            .child(text("No open sessions").font(k.ty.ui).color(c.text_faint))
     } else {
+        let mut tabs = row()
+            .key("top-bar-tabs")
+            .role("tablist")
+            .label("Open sessions")
+            .orientation(Orientation::Horizontal)
+            .grow(1.0)
+            .shrink()
+            .min_w(0.0)
+            .h(track_h)
+            .px(3.0)
+            .gap(2.0)
+            .center_y()
+            .radius(9.0)
+            .fill(c.bg_base)
+            .border(1.0, c.border_muted)
+            .clip_soft(9.0)
+            .scroll_x();
         for sess in &s.sessions {
             tabs = tabs.child(top_session_tab(s, k, sess, Some(sess.id) == s.active));
         }
-    }
+        tabs
+    };
     let home_active = s.active.is_none() && !s.settings_open;
     row()
         .key("top-bar")
@@ -548,10 +582,12 @@ fn top_bar(s: &App, k: &Kit, _overlays: &mut Vec<El>, left_inset: f32, right_ins
         .h(TOP_BAR_H)
         .pl(left_inset + 12.0)
         .pr(right_inset + 12.0)
-        .gap(8.0)
+        .gap(10.0)
         .center_y()
         .fill(c.bg_deep)
+        .border_sides([0.0, 0.0, 1.0, 0.0], c.border_muted)
         .child(brand)
+        .child(el().size(1.0, 18.0).fill(c.border_muted))
         .child(top_nav_item(
             k,
             "home",
@@ -561,14 +597,28 @@ fn top_bar(s: &App, k: &Kit, _overlays: &mut Vec<El>, left_inset: f32, right_ins
             |s| s.go_home(),
         ))
         .child(tabs)
-        .child(top_nav_item(
-            k,
-            "settings",
-            &theme_icons::SETTINGS_GEAR,
-            "Settings",
-            s.settings_open,
-            |s| s.open_settings(SettingsPage::General),
-        ))
+        .child(
+            row()
+                .key("top-bar-actions")
+                .gap(4.0)
+                .center_y()
+                .child(top_nav_item(
+                    k,
+                    "top-new-connection",
+                    &theme_icons::PLUS,
+                    "New connection",
+                    false,
+                    |s| s.new_connection(),
+                ))
+                .child(top_nav_item(
+                    k,
+                    "settings",
+                    &theme_icons::SETTINGS_GEAR,
+                    "Settings",
+                    s.settings_open,
+                    |s| s.open_settings(SettingsPage::General),
+                )),
+        )
 }
 
 // ---- Sidebar ----
@@ -4644,6 +4694,8 @@ mod tests {
         assert!(rt.state.top_bar_tabs());
         assert!(rt.find("top-bar").is_some());
         assert!(rt.find("top-bar-tabs").is_some());
+        assert!(rt.find("top-bar-actions").is_some());
+        assert!(rt.find("top-new-connection").is_some());
         assert!(rt.find("sidebar").is_none());
         assert!(rt.find("open-sidebar").is_none());
         assert!(rt.find(&format!("top-tab-{studio}")).is_some());
@@ -4675,6 +4727,47 @@ mod tests {
         assert_eq!(rt.state.store.settings.tab_layout, "sidebar");
         assert!(rt.find("sidebar").is_some());
         assert!(rt.find("top-bar").is_none());
+    }
+
+    #[test]
+    fn top_bar_empty_state_is_centred_and_new_connection_opens_a_fresh_form() {
+        // With no sessions, the tab track still fills the bar and centres the placeholder.
+        let mut a = demo();
+        a.sessions.clear();
+        a.store.settings.tab_layout = "topbar".into();
+        let rt = runtime(a);
+        let track = element_rect(&rt, "top-bar-tabs");
+        let placeholder = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.text.as_deref() == Some("No open sessions"))
+            .expect("empty tab track placeholder");
+        let track_center = track[0] + track[2] / 2.0;
+        let text_center = placeholder.rect[0] + placeholder.rect[2] / 2.0;
+        assert!(
+            (text_center - track_center).abs() < 30.0,
+            "empty placeholder is centred in the track: {track:?} vs {:?}",
+            placeholder.rect
+        );
+
+        // New connection leaves a session and returns to Home with an empty form.
+        let mut a = demo();
+        a.store.settings.tab_layout = "topbar".into();
+        let id = a.push_demo_session(
+            "vnc://studio-mac.local:5900",
+            "Studio Mac",
+            Status::Connected { at: 5.0 },
+            false,
+        );
+        a.select_session(id);
+        a.form.url = rune::TextEdit::new("vnc://stale:5900");
+        let mut rt = runtime(a);
+        click_key(&mut rt, "top-new-connection");
+        assert_eq!(rt.state.active, None);
+        assert!(!rt.state.settings_open);
+        assert!(rt.state.form.url.text.is_empty());
+        assert!(rt.find("url").is_some());
+        assert!(rt.find("top-bar-tabs").is_some());
     }
 
     #[test]

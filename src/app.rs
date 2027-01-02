@@ -1967,6 +1967,10 @@ pub fn demo_scene(name: &str, a: &mut App) {
             a.select_session(1);
             a.now = 12.0;
         }
+        "top-tabs-empty" => {
+            *a = demo_app();
+            a.store.settings.tab_layout = "topbar".into();
+        }
         "top-tabs" => {
             *a = demo_app();
             a.store.settings.tab_layout = "topbar".into();

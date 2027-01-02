@@ -77,7 +77,7 @@ The VNC integration tests start real TigerVNC servers in Docker. `scripts/render
 1. Enter an address such as `vnc://192.168.1.20:5900` and press Enter or click **Connect**.
 2. Optionally add a name and password, and enable **Save connection** to keep it in the sidebar.
 3. If the server requires a password, enter it on the **Password required** screen. Enable **Remember password** to save it in your system keychain.
-4. Open more sessions from **Home** or with `⌘N` / `Ctrl+N`. Switch, disconnect or close sessions in the sidebar or in the top bar tabs. Use the pop-out button in a connected session's header to open it in its own window.
+4. Open more sessions from **Home**, the top bar's **New connection** action, or with `⌘N` / `Ctrl+N`. Switch, disconnect or close sessions in the sidebar or in the top bar tabs. Use the pop-out button in a connected session's header to open it in its own window.
 5. Open **Settings** from the gear in the sidebar or top bar, or with `⌘,` / `Ctrl+,`. Use the rail or search to find a setting. **Back to app** or `Esc` returns to the previous view.
 
 Settings, saved connections and history are stored in `framyne.json`:
