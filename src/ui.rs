@@ -4147,21 +4147,27 @@ mod tests {
         let mut a = demo();
         a.open_settings(SettingsPage::General);
         let mut rt = runtime(a);
-        assert!(!rt.state.store.settings.hide_local_cursor);
-        click_key(&mut rt, "settings-hide-local-cursor");
         assert!(rt.state.store.settings.hide_local_cursor);
         click_key(&mut rt, "settings-hide-local-cursor");
         assert!(!rt.state.store.settings.hide_local_cursor);
+        click_key(&mut rt, "settings-hide-local-cursor");
+        assert!(rt.state.store.settings.hide_local_cursor);
 
-        // Off by default: the remote screen keeps the normal arrow cursor.
+        // On by default: the pointer is hidden over the remote screen.
         let mut rt = shared_runtime(connected_demo());
         rt.frame(0.0);
         let (x, y) = rt.find("screen").expect("remote screen");
         rt.pointer_move(x, y);
         rt.frame(1.0 / 60.0);
+        assert_eq!(rt.cursor(), Cursor::Hidden);
+
+        // Off: the remote screen keeps the normal arrow cursor.
+        rt.update(|s, _| s.update_settings(|st| st.hide_local_cursor = false));
+        rt.pointer_move(x + 8.0, y + 8.0);
+        rt.frame(1.0 / 60.0);
         assert_eq!(rt.cursor(), Cursor::Default);
 
-        // On: the pointer is hidden over the remote screen, but returns over the session chrome.
+        // Back on: hidden over the remote screen, but returns over the session chrome.
         rt.update(|s, _| s.update_settings(|st| st.hide_local_cursor = true));
         rt.pointer_move(x + 8.0, y + 8.0);
         rt.frame(1.0 / 60.0);
