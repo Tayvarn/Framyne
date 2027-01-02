@@ -190,9 +190,6 @@ fn scene_light_connected(a: &mut App) {
 fn scene_light_settings(a: &mut App) {
     demo_scene("light-settings", a);
 }
-fn scene_collapsed(a: &mut App) {
-    demo_scene("collapsed", a);
-}
 fn scene_right(a: &mut App) {
     demo_scene("right", a);
 }
@@ -226,7 +223,6 @@ fn main() {
             ("light", scene_light),
             ("light-connected", scene_light_connected),
             ("light-settings", scene_light_settings),
-            ("collapsed", scene_collapsed),
             ("right", scene_right),
         ],
         fonts: framyne::brand::FONTS,
