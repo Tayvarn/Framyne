@@ -2,9 +2,9 @@
 //!
 //! The brand module supplies Framyne's Outfit typography, palette and window-cursor mark; the
 //! icon catalog comes from the theme crate and `rune-kit` supplies the buttons, fields, switches,
-//! menus, spinner and toasts with their standard motion. The window is a collapsible sidebar on
-//! the deep background beside a rounded, elevated main panel that holds the home launcher or the
-//! active session.
+//! menus, spinner and toasts with their standard motion. The window is a sidebar on the deep
+//! background beside a rounded, elevated main panel that holds the home launcher or the active
+//! session.
 
 use crate::app::{App, Session, SettingsPage, StarState, Status, UpdateStatus, connected_elapsed};
 use crate::store::{HistoryEntry, LOGO_TONES, ZOOM_LEVELS};
@@ -29,11 +29,10 @@ const SIDEBAR_PAD: f32 = 12.0;
 /// Vertical clearance kept below overlaid window controls (macOS traffic lights, caption
 /// buttons) in window points: their 4 pt safe zone plus a little air.
 const WINDOW_CONTROL_CLEARANCE: f32 = 26.0;
-/// The taller of the sidebar header's children (the brand mark and wordmark).
+/// The sidebar header's brand lockup height (the mark and wordmark).
 const SIDEBAR_HEADER_CONTROL: f32 = 22.0;
 /// Gap between overlaid window controls and the top bar or nav content beside them.
 const CONTROLS_BRAND_GAP: f32 = 8.0;
-
 /// The home icon: a compact two-by-two grid.
 static HOME_ICON: Icon = Icon {
     name: "home-grid",
@@ -231,9 +230,9 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let side_right = s.store.settings.sidebar_side == "right";
     // macOS draws its traffic lights over the top-left of the content (and some Linux
     // compositors draw caption buttons over a corner); clear only the corner beneath them so
-    // the brand, sidebar toggle and show-sidebar button stay off the controls without an empty
-    // band across the whole top of the app. A revealed full-screen menu bar (`chrome.top`)
-    // still spans the full width. Zero with a native frame and in normal full screen.
+    // the brand stays off the controls without an empty band across the whole top of the app.
+    // A revealed full-screen menu bar (`chrome.top`) still spans the full width. Zero with a
+    // native frame and in normal full screen.
     let chrome = cx.chrome_insets();
     let controls_over_content = cx.titlebar_inset() > 0.0
         || (chrome.height == 0.0 && (chrome.leading > 0.0 || chrome.trailing > 0.0));
@@ -253,9 +252,9 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     } else {
         0.0
     };
-    // An open sidebar on the same side keeps the main panel away from that corner.
-    let shielded_left = !top_tabs && sidebar_on_left && s.sidebar_open;
-    let shielded_right = !top_tabs && !sidebar_on_left && s.sidebar_open;
+    // The sidebar on the same side keeps the main panel away from that corner.
+    let shielded_left = !top_tabs && sidebar_on_left;
+    let shielded_right = !top_tabs && !sidebar_on_left;
     let panel_clear = if !top_tabs
         && ((controls_left && !shielded_left) || (controls_right && !shielded_right))
     {
@@ -297,28 +296,6 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             base = base.child(panel).child(side);
         } else {
             base = base.child(side).child(panel);
-        }
-        if !s.sidebar_open {
-            let floating_top = if sidebar_clear > 0.0 {
-                sidebar_clear
-            } else {
-                16.0
-            };
-            let wrap = el().key("open-sidebar-wrap").pin(
-                if side_right { None } else { Some(10.0) },
-                Some(floating_top),
-                if side_right { Some(10.0) } else { None },
-                None,
-            );
-            base = base.child(wrap.child(icon_button(
-                k,
-                "open-sidebar",
-                &theme_icons::SIDEBAR,
-                "Show sidebar",
-                IconButtonVariant::GhostMuted,
-                ControlSize::Small,
-                |s| s.set_sidebar_open(true),
-            )));
         }
         base
     };
@@ -1073,11 +1050,9 @@ fn edit_logo_dialog(s: &App, k: &Kit, overlays: &mut Vec<El>) {
 
 fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
     let c = &k.c;
-    let open = s.sidebar_open;
     let compact = s.store.settings.compact_rows;
-    // Keep the whole header row's controls below overlaid window controls so the sidebar
-    // starts beneath them; the brand is 22 pt and the small toggle is 20 pt, so centre them
-    // so the taller one clears `top_clear`.
+    // Keep the whole header row below overlaid window controls so the sidebar starts beneath
+    // them; the 22 pt brand is centred so it clears `top_clear`.
     let header_h: f32 = if compact { 30.0 } else { 36.0 };
     let base_pt: f32 = if compact { 6.0 } else { 8.0 };
     let pt = if top_clear > 0.0 {
@@ -1093,7 +1068,6 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
         .pl(8.0)
         .pr(0.0)
         .center_y()
-        .justify_between()
         .child(
             row()
                 .key("brand")
@@ -1105,16 +1079,7 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
                         .font(TextStyle::new(18.0, 500.0).lh(22.0).tracking(-0.45))
                         .color(c.text_base),
                 ),
-        )
-        .child(icon_button(
-            k,
-            "close-sidebar",
-            &theme_icons::SIDEBAR_ACTIVE,
-            "Hide sidebar",
-            IconButtonVariant::GhostMuted,
-            ControlSize::Small,
-            |s| s.set_sidebar_open(false),
-        ));
+        );
 
     let mut lists = col()
         .key("sidebar-lists")
@@ -1204,9 +1169,8 @@ fn sidebar(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32) -> El {
     el().key("sidebar")
         .role("navigation")
         .h_full()
-        .w(if open { SIDEBAR_W } else { 0.0 })
+        .w(SIDEBAR_W)
         .shrink()
-        .motion(SIDEBAR_SPRING)
         .clip_soft(0.0)
         .fill(c.bg_deep)
         .child(inner)
@@ -1249,13 +1213,7 @@ fn main_panel(s: &App, k: &Kit, overlays: &mut Vec<El>, top_clear: f32, top_tabs
             .child(panel.child(body.key("panel-body")));
     }
     let side_right = s.store.settings.sidebar_side == "right";
-    // A closed sidebar leaves room on its side for the floating "show sidebar" control.
-    let (left, right) = match (side_right, s.sidebar_open) {
-        (false, true) => (16.0, 8.0),
-        (false, false) => (46.0, 8.0),
-        (true, true) => (8.0, 16.0),
-        (true, false) => (8.0, 46.0),
-    };
+    let (left, right) = if side_right { (8.0, 16.0) } else { (16.0, 8.0) };
     // When window controls overlay this side of the panel, keep the whole inset card — surface
     // and rounded corner included — below them. Otherwise the panel uses its regular 8 pt top
     // inset.
@@ -2557,11 +2515,6 @@ const SETTINGS_INDEX: &[SettingEntry] = &[
         page: SettingsPage::Layout,
     },
     SettingEntry {
-        title: "Sidebar on launch",
-        description: "Start with the sidebar expanded.",
-        page: SettingsPage::Layout,
-    },
-    SettingEntry {
         title: "Compact rows",
         description: "Use denser rows in the sidebar and recent connections.",
         page: SettingsPage::Layout,
@@ -3369,16 +3322,6 @@ fn settings_layout(s: &App, k: &Kit, overlays: &mut Vec<El>) -> El {
                 "Sidebar side",
                 "Place the sidebar on the left or right of the window. Sessions, saved connections and the Home form stay where they are.",
                 side,
-            ),
-            setting_row(
-                k,
-                "sidebar-launch",
-                "Sidebar on launch",
-                "Start with the sidebar expanded. Toggling the sidebar also updates this.",
-                setting_switch(k, "settings-sidebar-launch", st.sidebar_open, |s| {
-                    let open = !s.store.settings.sidebar_open;
-                    s.set_sidebar_open(open);
-                }),
             ),
             setting_row(
                 k,
@@ -4473,18 +4416,20 @@ mod tests {
         let mut a = demo();
         a.open_settings(SettingsPage::Layout);
         let mut rt = runtime(a);
+        // The sidebar is always shown, so there is no collapse control or launch toggle.
+        assert!(rt.find("close-sidebar").is_none());
+        assert!(rt.find("open-sidebar").is_none());
+        assert!(rt.find("setting-sidebar-launch").is_none());
+        assert!(
+            SETTINGS_INDEX
+                .iter()
+                .all(|entry| entry.title != "Sidebar on launch")
+        );
         let (x, y) = rt.find("settings-compact-rows").expect("compact switch");
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(1.0 / 60.0);
         assert!(rt.state.store.settings.compact_rows);
-        let (x, y) = rt.find("settings-sidebar-launch").expect("sidebar switch");
-        rt.pointer_down(x, y);
-        rt.pointer_up(x, y);
-        rt.frame(1.0 / 60.0);
-        assert!(!rt.state.store.settings.sidebar_open);
-        assert!(!rt.state.sidebar_open);
-        assert!(rt.find("open-sidebar").is_some());
         // With the sidebar on the right, sidebar and panel swap places and still render.
         rt.state
             .update_settings(|st| st.sidebar_side = "right".into());
@@ -5549,38 +5494,23 @@ mod tests {
             home_after[1] - (brand_after[1] + brand_after[3]) <= 16.0,
             "brand sits right above Home: {brand_after:?} vs {home_after:?}"
         );
-        let toggle = element_rect(&rt, "close-sidebar");
-        assert!(
-            brand_after[0] + brand_after[2] < toggle[0],
-            "brand clears the sidebar toggle: {brand_after:?} vs {toggle:?}"
-        );
-        // The floating show-sidebar button also clears the lights, and collapsing the sidebar
-        // puts the inset panel card's own corner below them too.
-        click_key(&mut rt, "close-sidebar");
-        for _ in 0..60 {
-            rt.frame(1.0 / 60.0);
-        }
-        let floating = element_rect(&rt, "open-sidebar");
-        assert!(
-            floating[1] > 24.0 && floating[1] < 30.0,
-            "floating button sits just below the lights: {floating:?}"
-        );
-        let panel_collapsed = element_rect(&rt, "panel");
-        assert!(
-            panel_collapsed[1] > 24.0 && panel_collapsed[1] < 30.0,
-            "collapsed panel card sits below the lights: {panel_collapsed:?}"
-        );
+        // The sidebar cannot be collapsed; the toggle and floating restore control are gone.
+        assert!(rt.find("close-sidebar").is_none());
+        assert!(rt.find("open-sidebar").is_none());
         // No controls over the content (native frame, full screen): back to the normal shell.
         rt.set_chrome_insets(rune::ChromeInsets::default());
         for _ in 0..60 {
             rt.frame(1.0 / 60.0);
         }
-        let floating_after = element_rect(&rt, "open-sidebar");
-        assert!((floating[1] - floating_after[1] - 10.0).abs() < 0.5);
-        let panel_after_clear = element_rect(&rt, "panel");
+        let header_reset = element_rect(&rt, "sidebar-header");
+        let brand_reset = element_rect(&rt, "brand");
         assert!(
-            panel_after_clear[1] < 10.0,
-            "panel returns to its 8 pt frame: {panel_after_clear:?}"
+            (header_reset[1] - header_before[1]).abs() < 0.5,
+            "sidebar header returns to its normal inset: {header_reset:?}"
+        );
+        assert!(
+            (brand_reset[0] - brand_before[0]).abs() < 0.5,
+            "sidebar brand returns to its normal inset: {brand_reset:?}"
         );
     }
 

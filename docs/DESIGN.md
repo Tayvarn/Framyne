@@ -1,6 +1,6 @@
 # Framyne design
 
-Framyne is a native desktop VNC client built with [Rune](https://github.com/anomalyco/rune) and its `rune-kit` component library. The interface pairs a collapsible sidebar — or a top bar of session tabs — with a rounded main panel that shows either the Home form or the active remote session. It uses the bundled Outfit typeface and Framyne's window-cursor mark; the app keeps its quiet dark grey and light themes with Framyne blue as a small accent on the mark (light schemes), primary buttons, links and focus.
+Framyne is a native desktop VNC client built with [Rune](https://github.com/anomalyco/rune) and its `rune-kit` component library. The interface pairs a sidebar — or a top bar of session tabs — with a rounded main panel that shows either the Home form or the active remote session. It uses the bundled Outfit typeface and Framyne's window-cursor mark; the app keeps its quiet dark grey and light themes with Framyne blue as a small accent on the mark (light schemes), primary buttons, links and focus.
 
 The design follows a few principles:
 
@@ -11,7 +11,7 @@ The design follows a few principles:
 
 ## Layout
 
-**Sidebar.** The sidebar header holds the Framyne window-cursor mark and Outfit wordmark with the collapse toggle, sitting directly above the **Home** row, followed by the **Sessions** list, the **Saved** list, and the **Settings** row with the version footer. Toggling the sidebar updates the **Sidebar on launch** setting. When collapsed, a floating button restores it. Saved connection rows have a three-dot menu with **Connect** (or **Disconnect** when that address already has a session), **Rename**, **Edit** and **Delete**. A connection's tile follows its canonical URL, so saved rows, session rows, the session header and recent history show the same tile; **Edit** can set a custom one- or two-character icon or emoji and background colour.
+**Sidebar.** The sidebar header holds the Framyne window-cursor mark and Outfit wordmark, sitting directly above the **Home** row, followed by the **Sessions** list, the **Saved** list, and the **Settings** row with the version footer. The sidebar is always shown in Sidebar navigation and has no collapse control. Saved connection rows have a three-dot menu with **Connect** (or **Disconnect** when that address already has a session), **Rename**, **Edit** and **Delete**. A connection's tile follows its canonical URL, so saved rows, session rows, the session header and recent history show the same tile; **Edit** can set a custom one- or two-character icon or emoji and background colour.
 
 **Top bar tabs.** With **Navigation** set to **Top bar**, the sidebar is replaced by a 48 pt bar across the top holding the brand, a **Home** button, the open sessions as horizontally scrolling tabs (tile, title, optional status mark and close button) and a **Settings** button. Selecting a tab shows that session and closing one removes it; an empty strip reads "No open sessions". Saved connections move into a **Saved connections** section on Home, where they keep the same connect and three-dot menu as the sidebar. The bar keeps clear of overlaid window controls along the leading or trailing edge, and the main panel spans the full width below it.
 
@@ -27,7 +27,7 @@ The design follows a few principles:
 
 - **General** — default states for Remember password and Save connection, automatic reconnect, **Hide local cursor**, **Blur recent addresses**, and **Clear history**.
 - **Appearance** — **Color scheme** (Dark / Light), a read-only Font (`Outfit`) row, **Font smoothing** (thinner grayscale text than the macOS default, on by default), **Zoom** (90–125%) and **Reduce motion** (System / On / Off).
-- **Layout** — **Navigation** (Sidebar / Top bar), shown as two preview cards of the window with the sessions down the side or across the top, then **Sidebar side** (Left / Right), **Sidebar on launch**, **Compact rows**, and **Session footer**. Compact rows uses denser sidebar and recent rows with smaller tiles and tighter group spacing; while it is enabled, **Show avatars in compact rows** and **Show recent details in compact rows** can hide avatars or addresses and times for a text-only list.
+- **Layout** — **Navigation** (Sidebar / Top bar), shown as two preview cards of the window with the sessions down the side or across the top, then **Sidebar side** (Left / Right), **Compact rows**, and **Session footer**. Compact rows uses denser sidebar and recent rows with smaller tiles and tighter group spacing; while it is enabled, **Show avatars in compact rows** and **Show recent details in compact rows** can hide avatars or addresses and times for a text-only list.
 - **Shortcuts** — the window-level keyboard shortcuts: new connection, open settings, zoom in/out/reset, close session and back to app.
 - **About** — version, **Check for updates** with the GitHub release status and **Download update** when a newer release exists, plus Fonts, License and Source rows.
 
@@ -63,7 +63,7 @@ Screenshots are rendered headlessly from the app's own Rune scenes at 1180 × 76
 
 ## Platform notes
 
-- The shell clears only the corner overlaid window controls cover on macOS traffic lights and similar caption buttons. On a sidebar that sits under the controls, its header moves down so the sidebar starts below them, with the Framyne lockup directly above **Home** and the toggle at the far right. When controls cover the main panel's own side, the panel's whole inset card shifts from its 8 pt top frame to 26 pt. In top bar tabs mode the bar's brand and controls move along past the leading or trailing controls instead. A revealed full-screen menu bar still reserves its height across the top.
+- The shell clears only the corner overlaid window controls cover on macOS traffic lights and similar caption buttons. On a sidebar that sits under the controls, its header moves down so the sidebar starts below them, with the Framyne lockup directly above **Home**. When controls cover the main panel's own side, the panel's whole inset card shifts from its 8 pt top frame to 26 pt. In top bar tabs mode the bar's brand and controls move along past the leading or trailing controls instead. A revealed full-screen menu bar still reserves its height across the top.
 - On macOS, pop-outs use a standard titled window so the traffic lights sit in the title bar rather than over the remote screen. Other platforms keep their native window frames.
 - Rune's accessibility roles and labels are set on controls, though screen-reader coverage is not yet part of the test suite.
 
