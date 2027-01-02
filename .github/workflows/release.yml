@@ -160,8 +160,98 @@ jobs:
 
           VOLUME="Framyne ${VERSION} Installer"
           RW_DMG="dist/framyne-${VERSION}-macos-arm64-rw.dmg"
+          RW_DMG_ABS="$PWD/$RW_DMG"
+          MOUNT_DIR="$PWD/dist/dmg-mount"
           hdiutil create -volname "$VOLUME" -srcfolder "$STAGE" -ov -format UDRW "$RW_DMG"
-          hdiutil attach "$RW_DMG" -readwrite -noverify -noautoopen -quiet
+
+          dump_diag() {
+            echo "::group::Disk image diagnostics"
+            echo "--- hdiutil info ---"
+            hdiutil info || true
+            echo "--- mount ---"
+            mount || true
+            echo "--- diskutil list ---"
+            diskutil list || true
+            echo "::endgroup::"
+          }
+
+          cleanup_attached_image() {
+            # Detach any leftover attachment of the read-write image before retrying.
+            local awk_prog='$0 ~ /image-path/ { active = index($0, img) > 0 } active && $0 ~ /dev-entry/ { print $NF }'
+            hdiutil info 2>/dev/null | awk -v img="$RW_DMG_ABS" "$awk_prog" | sort -u | while read -r dev; do
+              echo "Detaching leftover ${dev} for ${RW_DMG}"
+              hdiutil detach "$dev" -force || true
+            done
+            hdiutil detach "$MOUNT_DIR" -force || true
+            diskutil unmount force "$MOUNT_DIR" || true
+          }
+
+          attach_image() {
+            rm -rf "$MOUNT_DIR"
+            mkdir -p "$MOUNT_DIR"
+            local attempt output
+            for attempt in 1 2 3; do
+              echo "Attaching ${RW_DMG} at ${MOUNT_DIR} (attempt ${attempt}/3)"
+              if output="$(hdiutil attach "$RW_DMG" -readwrite -noverify -noautoopen -mountpoint "$MOUNT_DIR" 2>&1)"; then
+                printf '%s\n' "$output"
+                echo "Attached ${RW_DMG} at ${MOUNT_DIR}"
+                return 0
+              fi
+              printf '%s\n' "$output"
+              echo "hdiutil attach attempt ${attempt} failed; cleaning up before retry"
+              dump_diag
+              cleanup_attached_image
+              sleep $((attempt * 2))
+            done
+            return 1
+          }
+
+          detach_image() {
+            # Close Finder windows and let Finder release the volume before detaching.
+            osascript <<APPLESCRIPT || true
+          tell application "Finder"
+            try
+              tell disk "${VOLUME}"
+                close
+              end tell
+            end try
+            delay 1
+          end tell
+          APPLESCRIPT
+            sync
+            sleep 2
+            local attempt
+            for attempt in 1 2 3; do
+              if hdiutil detach "$MOUNT_DIR"; then
+                echo "Detached ${MOUNT_DIR}"
+                return 0
+              fi
+              echo "hdiutil detach attempt ${attempt} failed; retrying"
+              sleep $((attempt * 2))
+            done
+            echo "Escalating to hdiutil detach -force"
+            if hdiutil detach "$MOUNT_DIR" -force; then
+              echo "Detached ${MOUNT_DIR} with -force"
+              return 0
+            fi
+            echo "Escalating to diskutil unmount force"
+            diskutil unmount force "$MOUNT_DIR" || true
+            for attempt in 1 2 3; do
+              if ! mount | grep -qF "$MOUNT_DIR"; then
+                echo "Detached ${MOUNT_DIR} with diskutil"
+                return 0
+              fi
+              sleep 2
+            done
+            return 1
+          }
+
+          if ! attach_image; then
+            echo "::error::Failed to attach ${RW_DMG} after 3 attempts"
+            dump_diag
+            exit 1
+          fi
+
           sleep 1
           if osascript <<APPLESCRIPT
           tell application "Finder"
@@ -191,12 +281,19 @@ jobs:
           else
             echo "::warning::Finder layout script failed; the DMG still holds Framyne.app and the Applications alias"
           fi
-          hdiutil detach "/Volumes/${VOLUME}" -quiet || {
-            sleep 2
-            hdiutil detach "/Volumes/${VOLUME}" -force -quiet
-          }
+
+          if ! detach_image; then
+            echo "::error::Failed to detach ${MOUNT_DIR}"
+            dump_diag
+            exit 1
+          fi
+
           mkdir -p artifacts
-          hdiutil convert "$RW_DMG" -format UDZO -o "artifacts/framyne-${VERSION}-macos-arm64.dmg"
+          if ! hdiutil convert "$RW_DMG" -format UDZO -o "artifacts/framyne-${VERSION}-macos-arm64.dmg"; then
+            echo "::error::Failed to convert ${RW_DMG} to compressed DMG"
+            dump_diag
+            exit 1
+          fi
           rm -f "$RW_DMG"
           ls -la artifacts
 
