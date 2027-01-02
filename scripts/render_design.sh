@@ -35,6 +35,7 @@ SCENES=(
   "16-connected-light:light-connected"
   "17-settings-light:light-settings"
   "18-top-tabs:top-tabs"
+  "19-top-tabs-empty:top-tabs-empty"
 )
 
 for entry in "${SCENES[@]}"; do
